@@ -1,0 +1,234 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+/** Site-local display language, independent of WooCommerce product translations. */
+function wcmai_it() {
+    $pref = get_option( 'wcmai_ui_language', 'auto' );
+    return 'it' === $pref || ( ! in_array( $pref, array('it','en'), true ) && 0 === strpos( get_locale(), 'it' ) );
+}
+function wcmai_t( $en, $it ) { return wcmai_it() ? $it : $en; }
+
+class WCMAI_Admin {
+    const META_GM_IMAGE = WCMAI_Images::META_GM_IMAGE;
+
+    public function __construct() {
+        add_action( 'add_meta_boxes_product', array( $this, 'add_product_metabox' ) );
+        add_action( 'save_post_product', array( $this, 'save_product_meta' ), 30 );
+        add_action( 'woocommerce_after_product_object_save', array( $this, 'sync_product' ), 50 );
+        add_action( 'woocommerce_product_after_variable_attributes', array( $this, 'variation_fields' ), 20, 3 );
+        add_action( 'woocommerce_save_product_variation', array( $this, 'save_variation' ), 20, 2 );
+        add_action( 'admin_enqueue_scripts', array( $this, 'admin_assets' ) );
+        add_action( 'admin_menu', array( $this, 'menus' ) );
+        add_action( 'admin_post_wcmai_language', array( $this, 'save_language' ) );
+        add_action( 'wp_ajax_wcmai_set_channel_image', array( $this, 'ajax_set_channel_image' ) );
+        add_action( 'wp_ajax_wcmai_delete_channel_image', array( $this, 'ajax_delete_channel_image' ) );
+    }
+    protected function image_class() { return WCMAI_Images::class; }
+    protected function channel_labels() { return array( 'gm'=>wcmai_t('Google Merchant image','Immagine Google Merchant') ); }
+    protected function page_url( $page = 'wcmai-dashboard' ) { return admin_url( 'admin.php?page=' . $page ); }
+    public function add_product_metabox() {
+        add_meta_box( 'wcmai_feed_images', wcmai_t('Google Merchant – Clean image','Google Merchant – Immagine pulita'), array($this,'render_product_metabox'), 'product', 'side', 'default' );
+    }
+    public function render_product_metabox( $post ) {
+        wp_nonce_field( 'wcmai_save_meta', 'wcmai_meta_nonce' );
+        foreach ( $this->channel_labels() as $key=>$label ) { $this->render_field( $post->ID, $key, 'wcmai_fields[' . $key . ']', $label ); }
+    }
+    public function variation_fields( $loop, $variation_data, $variation ) {
+        $id = absint( $variation->ID );
+        if ( ! WCMAI_Images::can_edit( $id ) ) { return; }
+        wp_nonce_field( 'wcmai_save_variation_' . $id, 'wcmai_variation_nonce[' . $id . ']', false );
+        foreach ( $this->channel_labels() as $key=>$label ) { $this->render_field( $id, $key, 'wcmai_variations[' . $id . '][' . $key . ']', $label ); }
+    }
+    protected function render_field( $id, $channel, $field, $label ) {
+        $class = $this->image_class();
+        $image = $class::resolve( $id, $channel );
+        $check = $class::check( $image );
+        ?>
+        <section class="wcmai-field" data-id="<?php echo esc_attr($id); ?>" data-channel="<?php echo esc_attr($channel); ?>">
+            <h4><?php echo esc_html($label); ?></h4>
+            <div class="wcmai-preview"><?php if ( $image['url'] ) : ?><img src="<?php echo esc_url($image['url']); ?>" alt="" loading="lazy"><?php endif; ?></div>
+            <p class="wcmai-source"><?php echo esc_html($this->source_label($image['source'])); ?></p>
+            <p class="wcmai-check"><?php echo esc_html($this->check_label($check)); ?></p>
+            <input type="hidden" class="wcmai-image-id" name="<?php echo esc_attr($field . '[id]'); ?>" value="">
+            <input type="hidden" class="wcmai-operation" name="<?php echo esc_attr($field . '[operation]'); ?>" value="keep">
+            <p class="wcmai-url"><code><?php echo esc_html($image['url']); ?></code></p>
+            <p><button type="button" class="button wcmai-select"><?php echo esc_html(wcmai_t('Select / upload image','Seleziona / carica immagine')); ?></button>
+            <button type="button" class="button wcmai-reset"><?php echo esc_html(wcmai_t('Reset to fallback','Ripristina fallback')); ?></button></p>
+            <p class="description"><?php echo esc_html(wcmai_t('Changes are saved with the product or variation. The storefront image is unchanged.','Le modifiche si salvano con il prodotto o la variazione. L’immagine del negozio rimane invariata.')); ?></p>
+            <?php $this->extra_field_controls( $id, $channel ); ?>
+        </section>
+        <?php
+    }
+    protected function extra_field_controls( $id, $channel ) {}
+    public function source_label( $source ) {
+        $labels = array(
+            'dedicated'=>wcmai_t('Dedicated image','Immagine dedicata'),
+            'legacy'=>wcmai_t('Existing image URL (legacy/import)','URL esistente (versione precedente/importazione)'),
+            'fallback'=>wcmai_t('Fallback image — review before exporting','Immagine di fallback — verifica prima di esportare'),
+            'none'=>wcmai_t('No image','Nessuna immagine'),
+        );
+        return $labels[$source] ?? $labels['none'];
+    }
+    public function check_label( $data ) {
+        $labels = array(
+            'missing'=>wcmai_t('Missing image','Immagine mancante'),
+            'unknown'=>wcmai_t('Technical properties unavailable','Proprietà tecniche non disponibili'),
+            'format'=>wcmai_t('Review file format','Verifica formato file'),
+            'small'=>wcmai_t('Below 500 × 500 px (new Google threshold)','Inferiore a 500 × 500 px (nuova soglia Google)'),
+            'large'=>wcmai_t('Above Google file size or pixel limit','Oltre il limite Google di dimensioni o pixel'),
+            'dimensions_ok'=>wcmai_t('Known dimensions within limits; visual review still required','Dimensioni note nei limiti; verifica visiva comunque necessaria'),
+        );
+        return ( $data['width'] && $data['height'] ? $data['width'].' × '.$data['height'].' px — ' : '' ) . ($labels[$data['status']] ?? $labels['unknown']);
+    }
+    protected function save_fields( $id, $fields ) {
+        if ( ! WCMAI_Images::can_edit( $id ) || ! is_array( $fields ) ) { return; }
+        $class = $this->image_class();
+        foreach ( $this->channel_labels() as $key=>$label ) {
+            $field = $fields[$key] ?? null;
+            if ( ! is_array( $field ) || ! is_string($field['operation'] ?? null) ) { continue; }
+            $op = sanitize_key( $field['operation'] );
+            if ( 'reset' === $op ) { $class::reset($id,$key); }
+            elseif ( 'select' === $op && is_scalar($field['id'] ?? null) ) { $class::assign($id,$key,absint($field['id'])); }
+        }
+    }
+    public function save_product_meta( $id ) {
+        if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) || ! WCMAI_Images::can_edit($id) ) { return; }
+        $nonce = isset($_POST['wcmai_meta_nonce']) && is_string($_POST['wcmai_meta_nonce']) ? sanitize_text_field(wp_unslash($_POST['wcmai_meta_nonce'])) : '';
+        if ( ! wp_verify_nonce($nonce,'wcmai_save_meta') ) { return; }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured payload is validated field by field by save_fields.
+        if ( isset($_POST['wcmai_fields']) && is_array($_POST['wcmai_fields']) ) { $this->save_fields($id,wp_unslash($_POST['wcmai_fields'])); }
+    }
+    public function save_variation( $id, $index ) {
+        if ( ! WCMAI_Images::can_edit($id) ) { return; }
+        $nonce = isset($_POST['wcmai_variation_nonce'][$id]) && is_string($_POST['wcmai_variation_nonce'][$id]) ? sanitize_text_field(wp_unslash($_POST['wcmai_variation_nonce'][$id])) : '';
+        if ( ! wp_verify_nonce($nonce, 'wcmai_save_variation_'.$id) ) { return; }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Structured payload is validated field by field by save_fields.
+        if ( isset($_POST['wcmai_variations'][$id]) && is_array($_POST['wcmai_variations'][$id]) ) { $this->save_fields($id,wp_unslash($_POST['wcmai_variations'][$id])); }
+    }
+    public function sync_product( $product ) {
+        if ( ! is_object($product) || ! is_a($product,'WC_Product') ) { return; }
+        $class = $this->image_class();
+        foreach ( $this->channel_labels() as $key=>$label ) { $class::sync_fallback($product->get_id(),$key); }
+    }
+    public function admin_assets( $hook ) {
+        $screen = get_current_screen();
+        if ( ! $screen || ( 'product' !== $screen->post_type && false === strpos($screen->id,'wcmai-') ) ) { return; }
+        if ( ! in_array($hook,array('post.php','post-new.php'),true) && false === strpos($screen->id,'wcmai-') ) { return; }
+        wp_enqueue_media();
+        wp_enqueue_style('wcmai-admin',plugins_url('assets/admin.css',WCMAI_FILE),array(),WCMAI_VERSION);
+        wp_enqueue_script('wcmai-admin',plugins_url('assets/js/wcmai-admin.js',WCMAI_FILE),array('jquery'),WCMAI_VERSION,true);
+        wp_localize_script('wcmai-admin','WCMai',array(
+            'select'=>wcmai_t('Select image','Seleziona immagine'),
+            'use'=>wcmai_t('Use this image','Usa questa immagine'),
+            'pending'=>wcmai_t('Selected — save to apply','Selezionata — salva per applicare'),
+            'reset'=>wcmai_t('Fallback — save to apply','Fallback — salva per applicare'),
+            'review'=>wcmai_t('Technical check after saving','Verifica tecnica dopo il salvataggio'),
+            'ajaxUrl'=>admin_url('admin-ajax.php'),
+            'nonce'=>wp_create_nonce('wcmai_ai_nonce'),
+        ));
+    }
+    private function ajax_request() {
+        check_ajax_referer('wcmai_ai_nonce','nonce');
+        $id = isset($_POST['product_id']) && is_scalar($_POST['product_id']) ? absint($_POST['product_id']) : 0;
+        $channel = isset($_POST['channel']) && is_string($_POST['channel']) ? sanitize_key(wp_unslash($_POST['channel'])) : 'gm';
+        if ( ! WCMAI_Images::can_edit($id) || ! isset($this->channel_labels()[$channel]) ) { wp_send_json_error(array('message'=>wcmai_t('Permission denied or invalid channel','Permesso negato o canale non valido')),403); }
+        return array($id,$channel);
+    }
+    public function ajax_set_channel_image() {
+        check_ajax_referer('wcmai_ai_nonce','nonce');
+        list($id,$channel) = $this->ajax_request();
+        $attachment = isset($_POST['image_id']) && is_scalar($_POST['image_id']) ? absint($_POST['image_id']) : 0;
+        if ( ! $attachment && isset($_POST['image_url']) && is_string($_POST['image_url']) ) {
+            $url=WCMAI_Images::http_url(esc_url_raw(wp_unslash($_POST['image_url']),array('http','https')));
+            $attachment=$url ? attachment_url_to_postid($url) : 0;
+        }
+        $class=$this->image_class();
+        $result=$class::assign($id,$channel,$attachment);
+        if ( is_wp_error($result) ) { wp_send_json_error(array('message'=>wcmai_t('Select a permitted media library image','Seleziona un’immagine consentita della libreria media')),400); }
+        wp_send_json_success($result);
+    }
+    public function ajax_delete_channel_image() {
+        check_ajax_referer('wcmai_ai_nonce','nonce');
+        list($id,$channel) = $this->ajax_request();
+        $class=$this->image_class();
+        $result=$class::reset($id,$channel);
+        if ( is_wp_error($result) ) { wp_send_json_error(array('message'=>wcmai_t('Permission denied','Permesso negato')),403); }
+        wp_send_json_success($result);
+    }
+    public function menus() {
+        add_menu_page(wcmai_t('Clean Image','Clean Image'),'Clean Image','manage_woocommerce','wcmai-dashboard',array($this,'dashboard'),'dashicons-format-image',57);
+        add_submenu_page('wcmai-dashboard','Dashboard','Dashboard','manage_woocommerce','wcmai-dashboard',array($this,'dashboard'));
+        add_submenu_page('wcmai-dashboard',wcmai_t('Language','Lingua'),wcmai_t('Language','Lingua'),'manage_woocommerce','wcmai-language',array($this,'language_page'));
+        add_submenu_page('wcmai-dashboard',wcmai_t('User guide','Guida'),wcmai_t('User guide','Guida'),'manage_woocommerce','wcmai-guide',array($this,'guide'));
+    }
+    public function save_language() {
+        if ( ! current_user_can('manage_woocommerce') ) { wp_die(esc_html(wcmai_t('Permission denied','Permesso negato'))); }
+        check_admin_referer('wcmai_language');
+        $lang=isset($_POST['language']) && is_string($_POST['language']) ? sanitize_key(wp_unslash($_POST['language'])) : '';
+        if ( ! in_array($lang,array('auto','it','en'),true) ) { wp_die(esc_html(wcmai_t('Invalid language','Lingua non valida'))); }
+        update_option('wcmai_ui_language',$lang);
+        wp_safe_redirect($this->page_url('wcmai-language')); exit;
+    }
+    public function language_page() {
+        if ( ! current_user_can('manage_woocommerce') ) { return; }
+        $lang=get_option('wcmai_ui_language','auto');
+        ?>
+        <div class="wrap"><h1><?php echo esc_html(wcmai_t('Interface language','Lingua dell’interfaccia')); ?></h1>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+        <?php wp_nonce_field('wcmai_language'); ?><input type="hidden" name="action" value="wcmai_language">
+        <fieldset><legend><?php echo esc_html(wcmai_t('Choose the plugin language','Scegli la lingua del plugin')); ?></legend>
+        <?php foreach ( array('auto'=>wcmai_t('Automatic (Italian if WordPress is Italian, otherwise English)','Automatica (italiano se WordPress è in italiano, altrimenti inglese)'),'it'=>'Italiano','en'=>'English') as $key=>$label ) : ?>
+        <p><label><input type="radio" name="language" value="<?php echo esc_attr($key); ?>" <?php checked($lang,$key); ?>> <?php echo esc_html($label); ?></label></p>
+        <?php endforeach; ?></fieldset>
+        <button class="button button-primary"><?php echo esc_html(wcmai_t('Save','Salva')); ?></button></form></div>
+        <?php
+    }
+    public function dashboard() {
+        if ( ! current_user_can('manage_woocommerce') ) { return; }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search/pagination.
+        $page=isset($_GET['paged']) && is_scalar($_GET['paged']) ? max(1,absint($_GET['paged'])) : 1;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search/pagination.
+        $search=isset($_GET['s']) && is_string($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search/pagination.
+        $type=isset($_GET['catalog_type']) && is_string($_GET['catalog_type']) ? sanitize_key(wp_unslash($_GET['catalog_type'])) : 'all';
+        if ( ! in_array($type,array('all','product','product_variation'),true) ) { $type='all'; }
+        $q=new WP_Query(array('post_type'=>'all'===$type ? array('product','product_variation') : $type,'post_status'=>array('publish','private','draft','pending'),'posts_per_page'=>25,'paged'=>$page,'s'=>$search,'orderby'=>'ID','order'=>'DESC'));
+        $class=$this->image_class();
+        $rows=array(); $counts=array('dedicated'=>0,'legacy'=>0,'fallback'=>0,'none'=>0,'review'=>0);
+        foreach ( $q->posts as $post ) {
+            if ( ! current_user_can('edit_post',$post->ID) ) { continue; }
+            $image=$class::resolve($post->ID);
+            $check=$class::check($image); $counts[$image['source']]++;
+            if ('dimensions_ok'!==$check['status']) { $counts['review']++; }
+            $rows[]=array($post,$image,$check);
+        }
+        ?>
+        <div class="wrap wcmai-dashboard"><h1>Clean Image — Dashboard</h1>
+        <p><?php echo esc_html(wcmai_t('Dedicated feed images for Google Merchant Center. Storefront images remain unchanged.','Immagini dedicate ai feed Google Merchant Center. Le immagini dello shop rimangono invariate.')); ?></p>
+        <div class="wcmai-cards">
+        <?php foreach(array(wcmai_t('Results in catalog','Risultati nel catalogo')=>$q->found_posts,wcmai_t('Dedicated on this page','Dedicate in questa pagina')=>$counts['dedicated'],wcmai_t('Legacy on this page','Preesistenti in questa pagina')=>$counts['legacy'],wcmai_t('Fallback on this page','Fallback in questa pagina')=>$counts['fallback'],wcmai_t('Missing on this page','Mancanti in questa pagina')=>$counts['none'],wcmai_t('Technical review on this page','Verifica tecnica in questa pagina')=>$counts['review']) as $label=>$value) : ?>
+        <div><b><?php echo esc_html(number_format_i18n($value)); ?></b><span><?php echo esc_html($label); ?></span></div>
+        <?php endforeach; ?></div>
+        <p class="notice notice-info inline"><?php echo esc_html(wcmai_t('Google will enforce a 500 × 500 px minimum from 31 January 2027. Technical checks cannot confirm policy approval.','Google applicherà il minimo di 500 × 500 px dal 31 gennaio 2027. I controlli tecnici non garantiscono l’approvazione.')); ?></p>
+        <form method="get" class="wcmai-filter"><input type="hidden" name="page" value="wcmai-dashboard">
+        <label><?php echo esc_html(wcmai_t('Search title','Cerca titolo')); ?> <input name="s" value="<?php echo esc_attr($search); ?>"></label>
+        <label><?php echo esc_html(wcmai_t('Type','Tipo')); ?> <select name="catalog_type"><?php foreach(array('all'=>wcmai_t('All','Tutti'),'product'=>wcmai_t('Products','Prodotti'),'product_variation'=>wcmai_t('Variations','Variazioni')) as $key=>$label): ?><option value="<?php echo esc_attr($key); ?>" <?php selected($type,$key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+        <button class="button"><?php echo esc_html(wcmai_t('Filter','Filtra')); ?></button></form>
+        <div class="wcmai-table"><table class="widefat striped"><thead><tr><th><?php echo esc_html(wcmai_t('Product','Prodotto')); ?></th><th><?php echo esc_html(wcmai_t('Feed image','Immagine feed')); ?></th><th><?php echo esc_html(wcmai_t('Source','Origine')); ?></th><th><?php echo esc_html(wcmai_t('Technical check','Verifica tecnica')); ?></th></tr></thead><tbody>
+        <?php foreach($rows as $row): list($post,$image,$check)=$row; $edit='product_variation'===$post->post_type ? $post->post_parent : $post->ID; ?>
+        <tr><td><a href="<?php echo esc_url(get_edit_post_link($edit)); ?>"><?php echo esc_html($post->post_title); ?></a><br>#<?php echo esc_html($post->ID); ?></td><td><?php if($image['url']): ?><img src="<?php echo esc_url($image['url']); ?>" alt="" width="68" height="68" loading="lazy"><?php else: ?>—<?php endif; ?></td><td><?php echo esc_html($this->source_label($image['source'])); ?></td><td><?php echo esc_html($this->check_label($check)); ?></td></tr>
+        <?php endforeach; if(!$rows): ?><tr><td colspan="4"><?php echo esc_html(wcmai_t('No editable products found','Nessun prodotto modificabile trovato')); ?></td></tr><?php endif; ?></tbody></table></div>
+        <div class="tablenav"><div class="tablenav-pages"><?php echo wp_kses_post(paginate_links(array('base'=>add_query_arg('paged','%#%',$this->page_url()),'format'=>'','current'=>$page,'total'=>max(1,$q->max_num_pages),'add_args'=>array('s'=>$search,'catalog_type'=>$type)))); ?></div></div></div>
+        <?php
+    }
+    public function guide() {
+        if ( ! current_user_can('manage_woocommerce') ) { return; }
+        ?>
+        <div class="wrap wcmai-guide"><h1><?php echo esc_html(wcmai_t('User guide','Guida')); ?> — Clean Image</h1>
+        <?php include __DIR__.'/guide.php'; ?></div>
+        <?php
+    }
+}
+
+// Preserve the legacy class alias for integrations using the old name.
+if (!class_exists('WC_Multichannel_AI_Image_Manager',false)) { class_alias(WCMAI_Admin::class,'WC_Multichannel_AI_Image_Manager'); }

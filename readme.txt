@@ -1,251 +1,197 @@
-=== Clean Image for Google Merchant (WC) ===
+=== Clean Image for Google Merchant ===
 Contributors: merchantpure
-Tags: woocommerce, google merchant, feed image, product image, ai
-Requires at least: 5.0
-Tested up to: 6.9
+Tags: woocommerce, google merchant, product image, feed image
+Requires at least: 6.2
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Adds a dedicated, policy-compliant product image field to WooCommerce products, designed for Google Merchant Center feeds.
+Manage separate Google Merchant product feed images without modifying WooCommerce storefront images.
 
 == Description ==
-If you are using WooCommerce and your website displays promotional product images — banners, text overlays, badges, stickers — your feed for **Google Merchant Center**, **Facebook/Meta Shops**, **Pinterest**, or **TikTok Shop** can be rejected instantly.
 
-Google strictly requires **clean, neutral, non‑promotional main images**.  
-But merchants often refuse to give up their beautiful promotional product graphics used on the website.
+**One catalog. The right image for every sales channel.**
 
-**This plugin, Clean Image for Google Merchant (WC), solves the problem elegantly.**  
-You can keep using promotional images on the website while assigning *clean and policy‑safe images* exclusively to product feeds.
+Keep your promotional storefront photos. Assign separate Google Merchant images with FREE, or prepare them with AI in PRO.
 
-The free version allows you to upload separate feed images for Google.  
-The **PRO version** takes this much further with full AI automation allowing you to upload separate feed images per channel.
+= FREE — control your Google Merchant images =
 
-=== Why this plugin exists ===
-Merchants often say:
-- “My feed keeps getting rejected because the product images have text!”  
-- “Google doesn’t want my promotional overlays but I can’t remove them from my website!”  
-- “I sell more with promotional images but Google Merchant blocks my products.”
+* Choose Media Library images for products and variations without changing your storefront.
+* Search and filter the dashboard; review dedicated, legacy, fallback and missing images.
+* Check known dimensions and formats; reset assignments without deleting media.
+* Keep existing _gm_image_url metadata.
+* English and Italian interface and illustrated guide.
+* No paid license, account or AI key required.
 
-Now you don’t have to choose.  
-Your website can keep its marketing visuals while your feed stays fully compliant and approved.
+= PRO — let AI prepare your feed images =
 
-=== Real-world results ===
+**Already have a product photo? Skip preparing and uploading a second image by hand.** In PRO, click Prepare AI edit (review required), select Queue paid AI edit and confirm. OpenAI returns a draft saved in WordPress. Compare, approve and assign it to your channel, or reject it. Your storefront stays unchanged.
 
-Several WooCommerce merchants have faced sudden Google Merchant Center disapprovals due to promotional overlays on product images.
+**Practical examples:**
 
-In real-world usage, this plugin has helped merchants:
-- restore fully disapproved Google Merchant feeds in just a few days
-- keep promotional images on their website without changing their design
-- resume Google Ads campaigns based on approved Merchant Center feeds
-- recover lost traffic and orders without rebuilding product images
+* Shoes with a SALE banner: request removal of the added promotion, preserving actual product and branding.
+* Handbag on a busy background: request a transparent PNG from the existing photo, without manually editing or uploading a new file.
+* 500 products: select up to 25 rows per bulk action and queue AI edits by channel instead of preparing 500 separate uploads. Review each draft.
 
-This plugin was built to solve a real, recurring problem — not a theoretical one.
+AI aims to preserve packaging, labels and product details; check results for errors. AI is optional. Your own OpenAI API key is required; API credits and usage costs are billed separately to you, not included in PRO.
 
-== KEY FEATURES ==
+= More reasons to upgrade to PRO =
 
-### ✅ FREE VERSION FEATURES
-- Add dedicated feed images for:
-  - Google Merchant Center
-- Keeps your website promotional images intact
-- Ensures feeds remain compliant with platform policies
-- Works with any WooCommerce store
-- Lightweight and fast
+* **Four channels:** Google Merchant, Facebook / Meta, Pinterest and TikTok Shop, with independent product and variation images.
+* **Bulk editor:** assign media, reset or queue paid AI edits for selected rows.
+* **Channel defaults:** fallback images if no dedicated or actual product image exists.
+* **CSV export:** resolved URLs in batches with progress, cancellation and ID ranges.
+* **AI review queue:** compare source and draft, inspect provenance indicators, approve or reject. Originals are preserved.
 
-### ⭐ PRO VERSION FEATURES (Upgrade Recommended)
-All free features **plus**:
+Download FREE today. Upgrade for AI and multi-channel management.
 
-#### 1. AI Clean Feed Image Generator  
-Generates **1024×1024 transparent PNG** images optimized for product feeds (Google-compliant).  
-Removes backgrounds, text overlays, promotional banners — perfect clean feed assets.
+**[Explore Clean Image Pro — view current pricing and license options](https://checkout.freemius.com/plugin/22267/plan/37252/)**
 
-#### 2. OpenAI API Key Integration  
-Allows automated AI generation directly inside WooCommerce.
+= How it works with your feed exporter =
 
-#### 3. Global Default Images (Per Channel)  
-Set fallback images for Google, Facebook, Pinterest, TikTok.
+1. Edit a WooCommerce product or variation, select a dedicated Google Merchant image and save.
+2. Review its source and technical checks in Clean Image > Dashboard.
+3. Map _gm_image_url to image_link in a compatible feed exporter, falling back to the product image for empty fields. Verify a sample feed.
 
-#### 4. Feed Image Bulk Editor  
-Manage multi-channel feed images for all products at once:
-- Upload
-- Generate AI images
-- Reset
-- Edit multiple products efficiently
+Developers can use wcmai_get_feed_image_url($product_id) including fallback. Unconfigured products are not modified automatically. Clean Image manages images, not feed submission. FREE does not edit image contents. See [Google image requirements](https://support.google.com/merchants/answer/6324350); Google announced a 500 × 500 pixel minimum from January 31, 2027.
 
-#### 5. Export Multi-Channel Image CSV  
-Exports product IDs, titles, and all multi-channel meta fields for auditing or migration.
+== External services ==
 
-#### 6. PRO Metabox Screen Options  
-Enable/disable extra feed metaboxes using native WordPress “Screen Options”.
+Freemius handles optional accounts, upgrades and licensing ([privacy](https://freemius.com/privacy/), [terms](https://freemius.com/terms/)). FREE does not require OpenAI.
 
-#### 7. AI Clean Image Button Inside Product Page  
-One click: **Generate Clean Image (AI)** → instantly creates a feed-safe image.
-
-#### 8. Additional PRO Metaboxes for Facebook, Pinterest, TikTok  
-Manage separate feed images per channel, including AI generation.
-
-**Upgrade to PRO:** [https://davidepuzzo.cloud/6k6o9](https://davidepuzzo.cloud/6k6o9)
+PRO only: enabled and confirmed AI jobs send images to https://api.openai.com/v1/images/edits and are billed separately by OpenAI. See [API pricing](https://openai.com/api/pricing/) and [privacy](https://openai.com/policies/privacy-policy/). Review identity, policies and AI metadata before approval.
 
 == Installation ==
 
-1. Upload the plugin ZIP file via Plugins → Add New → Upload Plugin.
-2. Click Install Now, then Activate.
-3. Ensure WooCommerce is installed and activated.
-4. Edit any product and look for the "Google Merchant – Clean Image" metabox in the sidebar.
-5. Select or upload a clean product image (without text or logos) and save the product.
-
-== Screenshots ==
-1. Google Merchant Center feed image metabox
-2. The “Screen Settings” panel in the WooCommerce product edit screen, where the “Google Merchant – Clean Image” meta box can be enabled or disabled.
-3. OpenAI API key & global default images panel (PRO)
-4. Feed Image Bulk Editor (PRO)
-5. Export Multi-Channel Image CSV (PRO)
-6. Screen Options showing PRO metabox toggles (PRO)
-7. In-product Generate Clean Image (AI) button - WooCommerce product main image vs AI Clean Image (PRO) 
-8. Facebook, Pinterest, TikTok feed image metaboxes (PRO)
+1. Back up your database and plugin; test updates first.
+2. Install and activate WooCommerce (required), then Clean Image.
+3. Open Clean Image > Dashboard and assign an image on a product.
+4. Save, map the field in your exporter and verify a sample feed.
 
 == Frequently Asked Questions ==
-= Does this plugin require WooCommerce? =
 
-Yes. This plugin is built specifically for WooCommerce and requires WooCommerce to be installed and active in order to work.
+= What problem does Clean Image solve? =
 
-It integrates directly with WooCommerce products and product data to manage separate feed images without modifying your original product images.
+Use a product-only feed image while retaining storefront graphics.
 
-= Which WooCommerce versions is this plugin compatible with? =
+= Do I need WooCommerce? =
 
-This plugin is built specifically for WooCommerce and is regularly tested with the latest stable WooCommerce releases.
+Yes. Install and activate it first. Disabling WooCommerce suspends management but preserves assignments.
 
-At the time of the latest update, the plugin has been tested up to **WooCommerce 10.4.x**, including the most recent patch releases. As with any WooCommerce extension, keeping WooCommerce up to date is recommended for the best compatibility.
+= Is FREE really usable without a subscription? =
 
-= What is a "clean" image for Google Merchant? =
-A clean image is a product picture without logos, watermarks, discount badges, promotional text or any overlays that violate Google Merchant Center image policies.
+Yes. Google Merchant image assignments, variations, dashboard, checks, fallbacks and both languages are free.
 
-= Why should I use WooCommerce Google Merchant Clean Image? =
-Because many stores want promotional images on their website, but Google Merchant requires neutral and compliant images. This plugin lets you keep both: promotional images on your storefront and clean images for Google Merchant Center feeds.
+= Will it modify the storefront? =
 
-= Does the plugin modify or overwrite my original product images? =
-No. The plugin does not edit, crop or clean your images. It only stores an additional reference (ID + URL) to a separate "clean" image you choose or upload.
+No. The WooCommerce featured image, gallery and original files remain unchanged.
 
-= Why do I need separate feed images? =
-Because platforms like Google Merchant reject images with overlays, text, watermarks, or promotional elements.
+= Can I choose images for product variations? =
 
-= What happens if I do not set a clean image for a product? =
-If you do not set a clean image manually, the plugin falls back to the product featured image. You should still provide a true clean image to be fully compliant.
+Yes. Each variation may have its own image. PRO supports independent variation assignments for all four channels.
 
-= Which meta keys are used by the base plugin? =
-Base plugin meta keys:
-- _gm_image_id
-- _gm_image_url
+= What if I have not chosen a dedicated feed image? =
 
-= Is the plugin compatible with WP All Export / WP All Import? =
-Yes. The clean image URL is stored as post meta and can be exported or imported using WP All Export/WP All Import.
+The resolver uses the actual product image when available without writing metadata on ordinary saves. Set a fallback for empty fields in raw-metadata exporters.
 
-= Does it work with CTX Feed, Product Feed PRO and other feed managers? =
-Yes. Any feed manager that supports custom meta fields can use the "_gm_image_url" field.
+= What happens to legacy URLs after updating? =
 
-= Can I bulk-edit clean images? =
-Yes, using WP All Import, WP All Export and many others or custom scripts that update the meta keys.
+Existing _gm_image_url values are preserved. Imported/old URLs are labelled legacy.
 
-= Does the plugin affect the frontend of my store? =
-No. It only affects admin data and feed/export information, not the product display.
+= Does Reset to fallback delete the image? =
 
-= What does the PRO version add? =
-WooCommerce Clean Image PRO adds dedicated clean image fields for:
-- Meta / Facebook & Instagram Shops
-- Pinterest Catalog
-- TikTok Shop
-- AI Clean Feed Image Generator
-- OpenAI API Key Integration
-- Global Default Images (Per Channel)
-- Feed Image Bulk Editor
-- Export Multi-Channel Image CSV
-- AI Clean Image Button Inside Product Page
+No. It changes the feed assignment to fallback and leaves the attachment intact.
 
-Each platform has its own ID + URL meta keys and CSV export columns.
+= Can I use my existing feed exporter? =
 
-= Which meta keys does the PRO version use? =
-PRO meta keys:
-- Meta/Facebook: _gm_image_id_meta / _gm_image_url_meta
-- Pinterest: _gm_image_id_pinterest / _gm_image_url_pinterest
-- TikTok: _gm_image_id_tiktok / _gm_image_url_tiktok
+Yes, if it supports custom fields or PHP functions. Use the mapping above and verify the feed.
 
-= Can I add my own custom channels in the PRO version? =
-Yes. Developers can use the "wc_gm_image_pro_channels" filter to add or modify channels and meta keys.
+= Does it submit products to Google Merchant Center? =
 
-= Are AI/automatic image cleaning features included? =
-Not in this FREE release. All images must be selected manually. AI/automatic image cleaning features is included in the PRO release.
+No. Use your feed exporter. PRO exports a CSV of image URLs.
 
-= Does the PRO version require an OpenAI API Key? =
-Yes, only for AI-generated clean images.
+= What is checked locally? =
 
-= I don’t want to pay for AI. Will the plugin still work? =
-Absolutely yes. Using AI is completely optional. The plugin works perfectly even if you never use AI features or never spend a single cent on AI.
-AI background removal is simply an extra tool to speed things up, but you are never forced to use it. You can always manually upload clean, feed-safe images that are different from your main WooCommerce product image.
-Thanks to this plugin, you can manage separate images for Google Merchant, Facebook, Pinterest, and TikTok feeds — something that is not possible with standard WooCommerce alone. AI just makes the process faster, but manual image control works exactly the same.
+Known image dimensions and formats. Image contents, remote URL availability and policy compliance are not certified.
 
-= How much will the AI cost me? =
-AI processing is extremely affordable. The cost is based ONLY on the image that OpenAI generates (a clean 1024×1024 image), not on the size of your original upload. Whether your product image is 500 KB or 18 MB, the AI generation cost stays almost the same. On average, a clean feed-ready image costs between **$0.02 and $0.06 per image**, depending on the OpenAI model used at the time.
+= Does it guarantee acceptance by Google? =
 
-= I’ve heard about OpenAI, but I don’t know where to get my API Key =
-You can create an OpenAI account here: https://openai.com  
-If you already have an account, log in here: https://platform.openai.com/login  
-Once logged in, generate your API key on this page: https://platform.openai.com/api-keys
+No. Review product accuracy, overlays, resolution, accessibility and [Google requirements](https://support.google.com/merchants/answer/6324350).
 
-= Can I export or migrate my multi-channel images? =
-Yes — with the PRO CSV export tool.
+= Which languages are supported? =
 
-= Does this plugin improve SEO? =
-Indirectly yes, because approved product listings increase your visibility on merchant platforms.
+English and Italian interfaces and guides. Automatic mode follows WordPress (Italian or otherwise English); you can override it.
 
-= What happens if I deactivate the plugin? =
-The stored meta data remains in the database. Feeds may stop reading those fields, but nothing is deleted.
+= What is the difference between FREE and PRO? =
 
-= What are the minimum requirements? =
-- WordPress 5.0+
-- WooCommerce 5.0+
-- PHP 7.2+
+FREE assigns Google Merchant images; PRO adds AI-assisted preparation, three channels, bulk operations, defaults and CSV.
 
-== AI Pricing Explained ==
+= Can I manage multiple products at once? =
 
-This plugin uses your own OpenAI API Key for AI-powered image processing.  
-The cost depends only on the image that OpenAI generates (the clean 1024×1024 output), not on your original file size.
+Yes, in PRO. Select up to 25 rows per operation, a channel and action (assign, reset or paid AI edit); confirm and apply.
 
-This means:
-- A 500 KB image costs the same as an 18 MB image.
-- You only pay for the final AI-generated image.
-- Background removal and feed-safe image generation are extremely affordable.
+= How do channel defaults work in PRO? =
 
-Typical cost per image:
-**$0.02 to $0.06 per AI-generated image**
+A channel default is used only when there is no dedicated or actual product image. Never submit generic placeholders as actual product photos.
 
-Your usage depends on:
-- How many products you process
-- How often you regenerate clean images
-- The OpenAI model used at that moment
+= What can I export with PRO? =
 
-This makes AI background removal a cost-effective solution even for large catalogs.
+Resolved URLs for four channels, published products and public variations by default. Choose ID ranges or include editable unpublished items for internal use. Keep the page open until download starts; cancelling leaves data unchanged.
+
+= Can I create a feed image with AI instead of uploading one? =
+
+Yes, in PRO. Open Prepare AI edit, select Queue paid AI edit, confirm and review in the AI queue. Approve only accurate product images. The source must be a supported local product image.
+
+= Will AI automatically replace my original photo? =
+
+No. Approve drafts before assignment. Originals are preserved; rejection does not delete media.
+
+= Does the PRO license include OpenAI usage? =
+
+No. Create your own [OpenAI API key](https://platform.openai.com/api-keys) and enable billing. You pay for API usage separately. Failed paid requests are not retried automatically. AI is optional; all other PRO tools work without it.
+
+= Does PRO certify AI image provenance? =
+
+No. It detects certain C2PA/IPTC PNG indicators without re-encoding results, not signature verification or compliance.
+
+= How do I upgrade to PRO? =
+
+Use the [official Pro checkout](https://checkout.freemius.com/plugin/22267/plan/37252/) or in-plugin upgrade. Back up, test and follow instructions; keep only the intended edition active. Existing Google Merchant metadata is retained.
+
+== Screenshots ==
+
+1. FREE — Dashboard with image sources and technical checks.
+2. FREE — Google Merchant image selection in the WooCommerce product editor.
+3. FREE and PRO — English, Italian or automatic interface language.
+4. PRO — Google Merchant, Facebook / Meta, Pinterest and TikTok Shop image assignments (demo).
+5. PRO — Bulk image editor with channel selection and actions (demo).
+6. PRO — AI queue, source and draft previews (synthetic test images).
+7. PRO — Channel defaults and optional AI configuration; API key hidden.
 
 == Changelog ==
-= 1.3.1 =
-* Stable Version
 
-= 1.3 =
-* Bug fixed
+= 2.0.0 =
+* Enforces the WooCommerce dependency, including WordPress versions before native dependency management.
+* Dedicated product and variation feed image selection and paginated dashboard.
+* Local technical checks and clear dedicated, legacy and fallback source labels.
+* Italian and English interfaces and an integrated guide.
+* Existing feed metadata retained; ordinary product saves no longer write unconfigured assignments.
+* FREE application runtime isolated from paid features.
 
-= 1.2.3 =
-* Added informational notice about the new PRO version.
-* Improved description and compliance guidance for Google Merchant users.
-* Bug fixed
+= 2.0.0-rc.4 =
+* Synchronized edition release; no change to FREE feed behavior.
 
-= 1.2.2 =
-* Restored the original metabox logic for max compatibility.
-* Fixed cases where the metabox did not appear.
-* Translated the UI into English and prepared localization.
+= 2.0.0-rc.3 =
+* Synchronized release with PRO; no change to FREE feed behavior.
 
-= 1.2.1 =
-* Improved JS/CSS loading.
-* Added “Requires Plugins: woocommerce”.
+= 2.0.0-rc.2 =
+* Fixed writes on ordinary WooCommerce product and import saves. Untouched products now use a dynamic fallback; only explicit Reset to fallback persists and tracks the fallback URL.
 
-= 1.2.0 =
-* Initial release.
+= 2.0.0-rc.1 =
+* Separate FREE runtime from the paid features.
+* Added product variation image selection, dashboard, bilingual UI and guide.
+* Added local technical information and object-level permissions.
+* Retained legacy feed metadata and Freemius product identity.
+* Pre-release build for isolated testing, not submitted to WordPress.org.

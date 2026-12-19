@@ -1,0 +1,18 @@
+.wcmai-field {padding: 12px 0; border-top: 1px solid #dcdcde; clear:both; overflow-wrap:anywhere}
+.wcmai-field h4 {margin:0 0 8px}
+.wcmai-field .wcmai-preview img {display:block;max-width:100%;max-height:180px;object-fit:contain}
+.wcmai-field .wcmai-url code {word-break:break-all;white-space:normal}
+.wcmai-field .button {margin:2px 2px 2px 0}
+.wcmai-source {font-weight:600}
+.wcmai-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}
+.wcmai-cards>div {background:#fff;border:1px solid #dcdcde;border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.wcmai-cards b {font-size:28px;line-height:1.15;color:#1d2327}
+.wcmai-filter {display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:20px 0 12px}
+.wcmai-table {overflow-x:auto}
+.wcmai-table td img {object-fit:contain;border:1px solid #dcdcde;background:#fff}
+.wcmai-guide {max-width:1000px}
+.wcmai-guide section {border:1px solid #dcdcde;background:#fff;padding:20px;margin:16px 0}
+.wcmai-guide figure {margin:14px 0}
+.wcmai-guide img {display:block;max-width:100%;width:auto;height:auto;border:1px solid #dcdcde}
+.wcmai-guide figcaption {color:#50575e;font-size:13px;margin-top:8px}
+.wcmai-guide li {margin:8px 0}
