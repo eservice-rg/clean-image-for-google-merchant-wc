@@ -137,7 +137,7 @@ jobs:
           wp plugin is-active woocommerce
           wp eval 'WC_Install::install();'
           wp option update woocommerce_onboarding_profile '{"completed":true}' --format=json
-          wp option update woocommerce_task_list_hidden yes
+          wp eval 'update_option("woocommerce_task_list_hidden", "yes");'
           wp transient delete _wc_activation_redirect || true
           mkdir -p ci-fixtures/clean-image-for-google-merchant-wc
           cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt ci-fixtures/clean-image-for-google-merchant-wc/
