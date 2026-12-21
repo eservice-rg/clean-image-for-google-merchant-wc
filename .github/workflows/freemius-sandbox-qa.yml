@@ -14,9 +14,10 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: disposable-test-only
           MYSQL_DATABASE: wordpress
+          MYSQL_ROOT_HOST: "%"
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -h localhost"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --protocol=tcp"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -31,6 +32,7 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/bin:$PATH"
           wp core download
+          for i in $(seq 1 30); do if php -r 'mysqli_report(MYSQLI_REPORT_OFF);$db=@new mysqli("127.0.0.1","root","disposable-test-only","wordpress",3306);exit($db->connect_errno?1:0);'; then echo "MySQL TCP ready"; break; fi; sleep 2; done
           wp config create --dbname=wordpress --dbuser=root --dbpass=disposable-test-only --dbhost=127.0.0.1:3306
           wp core install --url=http://localhost:8888 --title='Freemius sandbox QA' --admin_user=qaadmin --admin_password='disposable-test-only' --admin_email=qa@example.test --skip-email
           wp config set FS_METHOD direct
