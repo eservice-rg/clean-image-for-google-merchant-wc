@@ -173,7 +173,8 @@ Use the [official Pro checkout](https://checkout.freemius.com/plugin/22267/plan/
 == Changelog ==
 
 = 2.0.1 =
-* Adds an optional, bilingual PRO upgrade panel within the Clean Image dashboard without interrupting unrelated WordPress admin screens.
+* Adds a bilingual PRO upgrade panel in the Clean Image dashboard and a WordPress dashboard-only notice with permanent per-user dismissal.
+* Restores the plugin-list upgrade link without duplicating Freemius links. No promotion for the premium edition or enabled premium license.
 * Clarifies that AI requires a personal OpenAI API key and separate usage charges.
 * Keeps FREE image assignment, feed metadata, WooCommerce storefront imagery and existing exporter behavior unchanged.
 
