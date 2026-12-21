@@ -62,3 +62,24 @@ jobs:
         with:
           build-dir: './'
           slug: clean-image-for-google-merchant-wc
+  package-candidate:
+    needs: [php-and-static, wordpress-plugin-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build candidate ZIP without repository metadata
+        run: |
+          set -eu
+          mkdir -p dist/clean-image-for-google-merchant-wc
+          cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt dist/clean-image-for-google-merchant-wc/
+          cp -R includes assets vendor dist/clean-image-for-google-merchant-wc/
+          cd dist
+          zip -qr clean-image-for-google-merchant-wc-2.0.1-candidate.zip clean-image-for-google-merchant-wc
+          unzip -t clean-image-for-google-merchant-wc-2.0.1-candidate.zip
+          sha256sum clean-image-for-google-merchant-wc-2.0.1-candidate.zip
+      - name: Upload candidate artifact (not a public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-image-for-google-merchant-wc-2.0.1-candidate
+          path: dist/clean-image-for-google-merchant-wc-2.0.1-candidate.zip
+          if-no-files-found: error
