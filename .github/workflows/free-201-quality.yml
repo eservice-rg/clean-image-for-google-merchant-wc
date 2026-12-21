@@ -224,9 +224,9 @@ jobs:
         id: start_wordpress
         if: ${{ !cancelled() && steps.setup_wordpress.outcome == 'success' }}
         run: |
-          wp server --host=127.0.0.1 --port=8888 > "$RUNNER_TEMP/wp-server.log" 2>&1 &
+          php -S 127.0.0.1:8888 -t "$RUNNER_TEMP/wordpress" > "$RUNNER_TEMP/wp-server.log" 2>&1 &
           for i in {1..30}; do
-            if curl -fsS http://localhost:8888/wp-login.php >/dev/null; then exit 0; fi
+            if curl -fsS http://localhost:8888/wp-login.php | grep -q 'id="loginform"'; then exit 0; fi
             sleep 1
           done
           cat "$RUNNER_TEMP/wp-server.log"
