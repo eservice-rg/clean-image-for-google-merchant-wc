@@ -12,6 +12,8 @@ class WCMAI_Admin {
     const META_GM_IMAGE = WCMAI_Images::META_GM_IMAGE;
 
     public function __construct() {
+        add_action( 'admin_notices', array( $this, 'pro_notice' ) );
+        add_action( 'admin_post_wcmai_dismiss_pro', array( $this, 'dismiss_pro' ) );
         add_action( 'add_meta_boxes_product', array( $this, 'add_product_metabox' ) );
         add_action( 'save_post_product', array( $this, 'save_product_meta' ), 30 );
         add_action( 'woocommerce_after_product_object_save', array( $this, 'sync_product' ), 50 );
@@ -31,6 +33,31 @@ class WCMAI_Admin {
     }
     private function pro_url() {
         return 'https://checkout.freemius.com/plugin/22267/plan/37252/';
+    }
+    public function dismiss_pro() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html( wcmai_t( 'Permission denied', 'Permesso negato' ) ) );
+        }
+        check_admin_referer( 'wcmai_dismiss_pro' );
+        update_user_meta( get_current_user_id(), 'wcmai_pro_notice_dismissed', '1' );
+        wp_safe_redirect( admin_url( 'index.php' ) );
+        exit;
+    }
+    public function pro_notice() {
+        $screen = get_current_screen();
+        if ( ! $screen || 'dashboard' !== $screen->id || ! current_user_can( 'manage_options' ) || ! $this->show_pro_offer() ) { return; }
+        if ( get_user_meta( get_current_user_id(), 'wcmai_pro_notice_dismissed', true ) ) { return; }
+        ?>
+        <div class="notice notice-info">
+            <p><strong><?php echo esc_html( wcmai_t( 'Clean Image: optional PRO tools', 'Clean Image: strumenti PRO facoltativi' ) ); ?></strong></p>
+            <p><?php echo esc_html( wcmai_t( 'Manage images for more sales channels, bulk edit, export CSV and review optional AI drafts.', 'Gestisci immagini per più canali, modifica in blocco, esporta CSV e controlla le bozze AI facoltative.' ) ); ?></p>
+            <p class="description"><?php echo esc_html( wcmai_t( 'AI requires your own OpenAI API key; API usage costs are separate from the PRO license.', 'L’AI richiede una chiave API OpenAI personale; i costi API sono separati dalla licenza PRO.' ) ); ?></p>
+            <p>
+                <a class="button button-primary" href="<?php echo esc_url( $this->pro_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( wcmai_t( 'Explore PRO', 'Scopri PRO' ) ); ?></a>
+                <a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wcmai_dismiss_pro' ), 'wcmai_dismiss_pro' ) ); ?>"><?php echo esc_html( wcmai_t( 'Dismiss permanently', 'Nascondi definitivamente' ) ); ?></a>
+            </p>
+        </div>
+        <?php
     }
     private function render_pro_offer() {
         if ( ! $this->show_pro_offer() ) { return; }
