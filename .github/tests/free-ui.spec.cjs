@@ -25,16 +25,25 @@ function wp(...args) {
     const link = page.locator('.wcmai-pro-offer a');
     assert.equal(await link.getAttribute('href'),'https://checkout.freemius.com/plugin/22267/plan/37252/');
     await page.screenshot({path:'screenshots/plugin-dashboard-'+language+'.png',fullPage:true});
-    wp('user','meta','delete','1','wcmai_pro_notice_dismissed');
+    wp('eval', 'delete_user_meta(1, "wcmai_pro_notice_dismissed");');
     await page.goto('http://localhost:8888/wp-admin/index.php',{waitUntil:'domcontentloaded'});
     const notice = page.locator('.notice-info').filter({hasText: language==='it' ? 'Clean Image: strumenti PRO facoltativi' : 'Clean Image: optional PRO tools'});
     assert.equal(await notice.count(),1);
     await page.screenshot({path:'screenshots/wp-dashboard-'+language+'.png',fullPage:true});
     await notice.getByRole('link',{name:language==='it'?'Nascondi definitivamente':'Dismiss permanently'}).click();
-    await page.waitForURL(/wp-admin\\/index.php/, {timeout:30000});
+    await page.waitForURL('**/wp-admin/index.php', {timeout:30000});
     await page.reload();
     assert.equal(await page.locator('.notice-info').filter({hasText:'Clean Image:'}).count(),0);
     await page.screenshot({path:'screenshots/wp-dashboard-dismissed-'+language+'.png',fullPage:true});
+    await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard');
+    assert.equal(await page.locator('.wcmai-pro-offer').count(),1);
+    await page.goto('http://localhost:8888/wp-admin/plugins.php');
+    assert.equal(await page.locator('.notice-info').filter({hasText:'Clean Image:'}).count(),0);
+    const pluginRow=page.locator('tr[data-plugin="clean-image-for-google-merchant-wc/clean-image-for-google-merchant-wc.php"]');
+    assert.equal(await pluginRow.count(),1);
+    assert.equal(await pluginRow.locator('.row-actions a').filter({hasText:/upgrade|passa a pro/i}).count(),1);
+    assert.ok(await page.locator('#adminmenu a').filter({hasText:/^(Upgrade|Passa a PRO)$/i}).count() <= 1);
+    await page.screenshot({path:'screenshots/plugins-'+language+'.png',fullPage:true});
   }
   await browser.close();
   console.log('Bilingual dashboard, single offer, checkout URL, per-user persistent dismiss: PASS');
