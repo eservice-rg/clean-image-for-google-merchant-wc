@@ -1,0 +1,107 @@
+name: Freemius sandbox QA (temporary)
+on:
+  push:
+    branches: ['qa/freemius-sandbox-201']
+permissions:
+  contents: read
+jobs:
+  freemius-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-test-only
+          MYSQL_DATABASE: wordpress
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Provision disposable WordPress
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$RUNNER_TEMP/wp-cli.phar"
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/wordpress"
+          printf '#!/bin/sh\nexec php "%s/wp-cli.phar" --path="%s/wordpress" "$@"\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/wp"
+          chmod +x "$RUNNER_TEMP/bin/wp"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          wp core download
+          wp config create --dbname=wordpress --dbuser=root --dbpass=disposable-test-only --dbhost=127.0.0.1:3306
+          wp core install --url=http://localhost:8888 --title='Freemius sandbox QA' --admin_user=qaadmin --admin_password='disposable-test-only' --admin_email=qa@example.test --skip-email
+          wp config set FS_METHOD direct
+          wp config set WP_DEBUG false --raw
+          wp plugin install woocommerce --activate
+          wp plugin install https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.1.zip --activate
+          wp plugin is-active clean-image-for-google-merchant-wc
+          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = '2.0.1'
+          wp eval '$p=new WC_Product_Simple();$p->set_name("Sandbox migration fixture");$id=$p->save();update_post_meta($id,"_gm_image_url","https://example.test/retained.jpg");update_option("wcmai_qa_fixture",$id);'
+          echo 'PASS: public FREE 2.0.1 activated; legacy metadata fixture created.'
+      - name: Authenticate sandbox license and download via actual Freemius SDK
+        env:
+          QA_LICENSE: ${{ secrets.FREEMIUS_SANDBOX_QA_LICENSE }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_LICENSE"
+          export QA_STATUS="$RUNNER_TEMP/qa-status.txt"
+          trap 'rm -f "$RUNNER_TEMP/qa-private.log" "$RUNNER_TEMP/qa-status.txt"' EXIT
+          cat > "$RUNNER_TEMP/qa-activate.php" <<'PHP'
+          <?php
+          function qa_status($s){file_put_contents(getenv('QA_STATUS'),$s.PHP_EOL,FILE_APPEND);}
+          try {
+            $fs=wmcaim_fs();
+            // Same SDK opt-in/activation path as the license form; no mocks, no secret logging.
+            $r=$fs->opt_in(false,false,false,getenv('QA_LICENSE'),false,false,false,false,array(),false);
+            if(is_object($r) && isset($r->error)){
+              $code=isset($r->error->code)?(string)$r->error->code:'unknown';
+              qa_status('FAIL: Freemius activation error code '.(preg_match('/^[a-z0-9_\-]{1,60}$/i',$code)?$code:'redacted'));
+              exit(2);
+            }
+            qa_status('Activation method completed; verifying server-issued license in a new WordPress request.');
+          } catch(Throwable $e){qa_status('FAIL: activation exception '.get_class($e));exit(2);}
+          PHP
+          cat > "$RUNNER_TEMP/qa-install.php" <<'PHP'
+          <?php
+          function qa_status($s){file_put_contents(getenv('QA_STATUS'),$s.PHP_EOL,FILE_APPEND);}
+          try {
+            require_once ABSPATH.'wp-admin/includes/admin.php';
+            $fs=wmcaim_fs();
+            if(!$fs->is_registered() || !$fs->can_use_premium_code()) {qa_status('FAIL: registered='.(int)$fs->is_registered().' premium entitlement='.(int)$fs->can_use_premium_code());exit(3);}
+            qa_status('PASS: real sandbox license accepted by Freemius; premium entitlement is valid.');
+            if(!class_exists('FS_Plugin_Updater')) require_once WP_PLUGIN_DIR.'/clean-image-for-google-merchant-wc/vendor/freemius/includes/class-fs-plugin-updater.php';
+            $u=FS_Plugin_Updater::instance($fs);
+            $m=new ReflectionMethod($u,'get_latest_download_details');$m->setAccessible(true);
+            $v=$m->invoke($u,22267,false,false);
+            if(!is_object($v)||empty($v->url)){qa_status('FAIL: no authenticated premium download available');exit(4);}
+            qa_status('PASS: authenticated Freemius premium download was returned.');
+            $r=$u->install_and_activate_plugin(22267);
+            if(is_array($r)&&isset($r['code'])){ $c=(string)$r['code']; qa_status('FAIL: SDK installer code '.(preg_match('/^[a-z0-9_\-]{1,60}$/i',$c)?$c:'redacted'));exit(5); }
+            qa_status('SDK install-and-activate call completed.');
+          } catch(Throwable $e){qa_status('FAIL: installation exception '.get_class($e));exit(6);}
+          PHP
+          # Do not publish raw SDK logs, download URLs, credentials, or database snapshots.
+          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-activate.php" > "$RUNNER_TEMP/qa-private.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null || true; echo 'Activation failed (private details withheld).'; exit 1; fi
+          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-install.php" > "$RUNNER_TEMP/qa-private.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null || true; echo 'Authenticated installation failed (private details withheld).'; exit 1; fi
+          cat "$QA_STATUS"
+      - name: Verify actual installed premium version, data and update isolation
+        run: |
+          set -euo pipefail
+          wp --context=admin --user=qaadmin eval '
+            require_once ABSPATH."wp-admin/includes/plugin.php";
+            $free="clean-image-for-google-merchant-wc/clean-image-for-google-merchant-wc.php";
+            $pro="wc-multi-channel-ai-image-manager-premium/clean-image-for-google-merchant-wc.php";
+            $p=get_plugin_data(WP_PLUGIN_DIR."/".$pro,false,false);
+            if(is_plugin_active($free)||!is_plugin_active($pro)||$p["Version"]!=="2.0.0"||!wmcaim_fs()->can_use_premium_code()||!wmcaim_fs()->is_premium()){throw new Exception("Edition/entitlement assertion failed");}
+            $id=get_option("wcmai_qa_fixture");
+            if(get_post_meta($id,"_gm_image_url",true)!=="https://example.test/retained.jpg"||wcmai_get_feed_image_url($id)!=="https://example.test/retained.jpg")throw new Exception("Legacy data assertion failed");
+            echo "PASS: PRO 2.0.0 active, FREE 2.0.1 inactive; server license valid; legacy metadata and feed resolver retained.".PHP_EOL;
+            delete_site_transient("update_plugins"); wp_update_plugins(); $u=get_site_transient("update_plugins");
+            if(isset($u->response[$pro]) && (string)$u->response[$pro]->new_version==="2.0.1")throw new Exception("Unexpected FREE update for premium plugin");
+            echo "PASS: WordPress did not offer FREE 2.0.1 as an update to PRO 2.0.0.".PHP_EOL;
+          ' > "$RUNNER_TEMP/qa-final-result.log" 2>&1 || { grep -E '^PASS:|Assertion failed|assertion failed|Unexpected FREE update' "$RUNNER_TEMP/qa-final-result.log" || true; exit 1; }
+          grep '^PASS:' "$RUNNER_TEMP/qa-final-result.log"
+          rm -f "$RUNNER_TEMP/qa-final-result.log"
