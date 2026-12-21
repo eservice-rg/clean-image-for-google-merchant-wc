@@ -4,7 +4,7 @@ Tags: woocommerce, google merchant, product image, feed image
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -171,6 +171,12 @@ Use the [official Pro checkout](https://checkout.freemius.com/plugin/22267/plan/
 7. PRO — Channel defaults and optional AI configuration; API key hidden.
 
 == Changelog ==
+
+= 2.0.1 =
+* Adds an optional, bilingual PRO upgrade panel within the Clean Image dashboard without interrupting unrelated WordPress admin screens.
+* Clarifies that AI requires a personal OpenAI API key and separate usage charges.
+* Keeps FREE image assignment, feed metadata, WooCommerce storefront imagery and existing exporter behavior unchanged.
+
 
 = 2.0.0 =
 * Enforces the WooCommerce dependency, including WordPress versions before native dependency management.
