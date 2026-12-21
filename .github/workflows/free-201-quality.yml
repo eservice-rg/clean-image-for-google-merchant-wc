@@ -186,6 +186,32 @@ jobs:
             if (wcmai_get_feed_image_url($id) !== $url) { throw new Exception("Feed resolver changed legacy URL"); }
             echo "Legacy metadata and resolver: PASS";
           '
+      - name: FREE assignment and variation regression
+        run: |
+          wp --user=admin eval '
+            $upload = wp_upload_bits("qa-original.png", null, base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jCGoAAAAASUVORK5CYII="));
+            if ($upload["error"]) { throw new Exception($upload["error"]); }
+            $original = wp_insert_attachment(array("post_mime_type"=>"image/png","post_title"=>"Original","post_status"=>"inherit"),$upload["file"]);
+            $upload2 = wp_upload_bits("qa-dedicated.png", null, file_get_contents($upload["file"]));
+            if ($upload2["error"]) { throw new Exception($upload2["error"]); }
+            $dedicated = wp_insert_attachment(array("post_mime_type"=>"image/png","post_title"=>"Dedicated","post_status"=>"inherit"),$upload2["file"]);
+            $original_hash = hash_file("sha256", $upload["file"]);
+            $simple = new WC_Product_Simple();
+            $simple->set_name("QA simple product"); $simple->set_image_id($original); $simple->save();
+            $variable = new WC_Product_Variable();
+            $variable->set_name("QA variable product"); $variable->set_image_id($original); $variable->save();
+            $variation = new WC_Product_Variation();
+            $variation->set_parent_id($variable->get_id()); $variation->set_image_id($original); $variation->save();
+            foreach (array($simple, $variation) as $p) {
+              $id = $p->get_id();
+              $result = WCMAI_Images::assign($id, "gm", $dedicated);
+              if (is_wp_error($result) || $result["id"] !== $dedicated || wc_get_product($id)->get_image_id() !== $original) { throw new Exception("Assignment changed storefront image or failed"); }
+              $result = WCMAI_Images::reset($id, "gm");
+              if (is_wp_error($result) || $result["id"] !== $original || wc_get_product($id)->get_image_id() !== $original) { throw new Exception("Fallback regression"); }
+            }
+            if (hash_file("sha256", $upload["file"]) !== $original_hash) { throw new Exception("Original file changed"); }
+            echo "Simple and variation assignment/reset; untouched storefront image and original file: PASS";
+          '
       - name: Start disposable WordPress
         run: |
           wp server --host=127.0.0.1 --port=8888 > "$RUNNER_TEMP/wp-server.log" 2>&1 &
