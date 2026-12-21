@@ -53,3 +53,12 @@ jobs:
               assert 'base64_decode(' not in s, p
           print('Basic PHP danger pattern scan: PASS (not a comprehensive audit)')
           PY
+  wordpress-plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Official WordPress Plugin Check
+        uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: './'
+          slug: clean-image-for-google-merchant-wc
