@@ -1,0 +1,34 @@
+const { chromium } = require('playwright');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+function wp(...args) {
+  return execFileSync('npx', ['wp-env','run','cli','wp',...args], {encoding:'utf8',stdio:['ignore','pipe','inherit']});
+}
+(async () => {
+  fs.mkdirSync('screenshots', {recursive:true});
+  const browser = await chromium.launch({headless:true});
+  const page = await browser.newPage({viewport:{width:1366,height:900}});
+  await page.goto('http://localhost:8888/wp-login.php', {waitUntil:'domcontentloaded'});
+  await page.locator('#user_login').fill('admin');
+  await page.locator('#user_pass').fill('password');
+  await page.locator('#wp-submit').click();
+  await page.waitForURL(/wp-admin/, {timeout:30000});
+  for (const language of ['en','it']) {
+    wp('option','update','wcmai_ui_language',language);
+    await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard', {waitUntil:'domcontentloaded'});
+    await page.locator('.wcmai-pro-offer').waitFor();
+    assert.equal(await page.locator('.wcmai-pro-offer').count(),1);
+    const offer = await page.locator('.wcmai-pro-offer').innerText();
+    assert.ok(offer.includes(language==='it' ? 'Scopri le opzioni PRO' : 'Explore PRO options'));
+    const link = page.locator('.wcmai-pro-offer a');
+    assert.equal(await link.getAttribute('href'),'https://checkout.freemius.com/plugin/22267/plan/37252/');
+    await page.screenshot({path:'screenshots/plugin-dashboard-'+language+'.png',fullPage:true});
+    await page.goto('http://localhost:8888/wp-admin/index.php',{waitUntil:'domcontentloaded'});
+    assert.equal(await page.locator('.wcmai-pro-offer').count(),0);
+    await page.screenshot({path:'screenshots/wp-dashboard-'+language+'.png',fullPage:true});
+  }
+  await browser.close();
+  console.log('Bilingual dashboard, single offer, checkout URL, absence of site-wide notice: PASS');
+})().catch(err=>{console.error(err);process.exit(1)});
