@@ -1,0 +1,55 @@
+name: FREE 2.0.1 quality gate
+on:
+  push:
+    branches:
+      - free-2.0.1-pro-promotion
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+jobs:
+  php-and-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP lint all plugin files
+        run: |
+          set -eu
+          find . -path './.git' -prune -o -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Validate release invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          main=Path('clean-image-for-google-merchant-wc.php').read_text()
+          readme=Path('readme.txt').read_text()
+          admin=Path('includes/class-wcmai-admin.php').read_text()
+          assert '* Version: 2.0.1' in main
+          assert "define( 'WCMAI_VERSION', '2.0.1' );" in main
+          assert 'Stable tag: 2.0.1' in readme
+          assert '= 2.0.1 =' in readme
+          assert "render_pro_offer();" in admin
+          assert "can_use_premium_code" in admin
+          assert "current_user_can( 'manage_woocommerce' )" in admin
+          assert 'admin_notices' not in admin
+          assert 'pro_action_link' not in admin
+          assert 'wp_ajax_wcmai_set_channel_image' in admin
+          assert 'save_product_meta' in admin
+          assert 'woocommerce_after_product_object_save' in admin
+          assert 'checkout.freemius.com/plugin/22267/plan/37252/' in admin
+          assert 'OpenAI API key' in admin
+          assert 'chiave API OpenAI' in admin
+          assert 'https://api.openai.com' not in admin
+          print('Version, offer gating and FREE hooks: PASS')
+          PY
+      - name: JavaScript syntax
+        run: node --check assets/js/wcmai-admin.js
+      - name: PHP security pattern scan
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in [Path('clean-image-for-google-merchant-wc.php'), *Path('includes').glob('*.php')]:
+              s=p.read_text()
+              assert 'eval(' not in s, p
+              assert 'base64_decode(' not in s, p
+          print('Basic PHP danger pattern scan: PASS (not a comprehensive audit)')
+          PY
