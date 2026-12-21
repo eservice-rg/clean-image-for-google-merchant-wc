@@ -132,6 +132,11 @@ jobs:
           wp core download
           wp config create --dbname=wordpress --dbuser=root --dbpass=ci-test-only --dbhost=127.0.0.1:3306
           wp core install --url=http://localhost:8888 --title="Clean Image QA" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
+          wp config set WP_HOME http://localhost:8888
+          wp config set WP_SITEURL http://localhost:8888
+          wp option update home http://localhost:8888
+          wp option update siteurl http://localhost:8888
+          wp eval 'echo "home=".home_url().PHP_EOL."site=".site_url().PHP_EOL."admin=".admin_url().PHP_EOL; if (site_url() !== "http://localhost:8888") { throw new Exception("Test site root is incorrect"); }'
           wp config set WP_DEBUG true --raw
           wp config set WP_DEBUG_DISPLAY false --raw
           wp config set WP_DEBUG_LOG true --raw
