@@ -136,6 +136,9 @@ jobs:
           wp plugin install woocommerce --activate
           wp plugin is-active woocommerce
           wp eval 'WC_Install::install();'
+          wp option update woocommerce_onboarding_profile '{"completed":true}' --format=json
+          wp option update woocommerce_task_list_hidden yes
+          wp transient delete _wc_activation_redirect || true
           mkdir -p ci-fixtures/clean-image-for-google-merchant-wc
           cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt ci-fixtures/clean-image-for-google-merchant-wc/
           cp -R includes assets vendor ci-fixtures/clean-image-for-google-merchant-wc/
@@ -143,10 +146,12 @@ jobs:
           curl -fL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.0.zip -o ci-fixtures/previous.zip
           wp plugin install "$PWD/ci-fixtures/candidate.zip" --activate
           wp plugin is-active clean-image-for-google-merchant-wc
-          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.1
+          wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
+          grep -Fx 2.0.1 /tmp/wcmai-version.txt
           wp plugin deactivate clean-image-for-google-merchant-wc
           wp plugin install "$PWD/ci-fixtures/previous.zip" --force --activate
-          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.0
+          wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
+          grep -Fx 2.0.0 /tmp/wcmai-version.txt
           wp eval '
             $p = new WC_Product_Simple();
             $p->set_name("Before update");
@@ -156,7 +161,8 @@ jobs:
             update_option("wcmai_ui_language", "it");
           '
           wp plugin install "$PWD/ci-fixtures/candidate.zip" --force --activate
-          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.1
+          wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
+          grep -Fx 2.0.1 /tmp/wcmai-version.txt
           wp eval '
             $id = get_option("wcmai_ci_product");
             if (get_post_meta($id, "_gm_image_url", true) !== "https://example.com/retained.jpg" || wcmai_get_feed_image_url($id) !== "https://example.com/retained.jpg" || get_option("wcmai_ui_language") !== "it") { throw new Exception("Upgrade data loss"); }
