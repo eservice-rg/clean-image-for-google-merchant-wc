@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 function wp(...args) {
-  return execFileSync('npx', ['wp-env','run','cli','wp',...args], {encoding:'utf8',stdio:['ignore','pipe','inherit']});
+  return execFileSync('wp', args, {encoding:'utf8',stdio:['ignore','pipe','inherit']});
 }
 (async () => {
   fs.mkdirSync('screenshots', {recursive:true});
