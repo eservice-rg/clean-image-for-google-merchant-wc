@@ -12,9 +12,6 @@ class WCMAI_Admin {
     const META_GM_IMAGE = WCMAI_Images::META_GM_IMAGE;
 
     public function __construct() {
-        add_action( 'admin_notices', array( $this, 'pro_notice' ) );
-        add_action( 'admin_post_wcmai_dismiss_pro', array( $this, 'dismiss_pro' ) );
-        add_filter( 'plugin_action_links_' . plugin_basename( WCMAI_FILE ), array( $this, 'pro_action_link' ) );
         add_action( 'add_meta_boxes_product', array( $this, 'add_product_metabox' ) );
         add_action( 'save_post_product', array( $this, 'save_product_meta' ), 30 );
         add_action( 'woocommerce_after_product_object_save', array( $this, 'sync_product' ), 50 );
@@ -27,40 +24,26 @@ class WCMAI_Admin {
         add_action( 'wp_ajax_wcmai_delete_channel_image', array( $this, 'ajax_delete_channel_image' ) );
     }
     private function show_pro_offer() {
-        return current_user_can( 'manage_options' ) && ( ! function_exists( 'wmcaim_fs' ) || ! wmcaim_fs()->can_use_premium_code() );
+        if ( ! current_user_can( 'manage_woocommerce' ) ) { return false; }
+        if ( ! function_exists( 'wmcaim_fs' ) ) { return false; }
+        $fs = wmcaim_fs();
+        return is_object( $fs ) && method_exists( $fs, 'can_use_premium_code' ) && ! $fs->can_use_premium_code();
     }
     private function pro_url() {
         return 'https://checkout.freemius.com/plugin/22267/plan/37252/';
     }
-    public function pro_action_link( $links ) {
-        if ( $this->show_pro_offer() ) {
-            $links[] = '<a href="' . esc_url( $this->pro_url() ) . '">' . esc_html( wcmai_t( 'Upgrade to PRO', 'Passa a PRO' ) ) . '</a>';
-        }
-        return $links;
-    }
-    public function dismiss_pro() {
-        if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( wcmai_t( 'Permission denied', 'Permesso negato' ) ) ); }
-        check_admin_referer( 'wcmai_dismiss_pro' );
-        update_user_meta( get_current_user_id(), 'wcmai_pro_notice_dismissed', 1 );
-        wp_safe_redirect( admin_url( 'index.php' ) );
-        exit;
-    }
-    public function pro_notice() {
-        $screen = get_current_screen();
-        if ( ! $screen || 'dashboard' !== $screen->id || ! $this->show_pro_offer() || get_user_meta( get_current_user_id(), 'wcmai_pro_notice_dismissed', true ) ) { return; }
-        $this->render_pro_offer( true );
-    }
-    private function render_pro_offer( $dismiss = false ) {
+    private function render_pro_offer() {
         if ( ! $this->show_pro_offer() ) { return; }
         ?>
-        <div class="notice notice-info inline">
-            <p><strong><?php echo esc_html( wcmai_t( 'Unlock the full potential of Clean Image PRO', 'Scopri tutte le potenzialità di Clean Image PRO' ) ); ?></strong></p>
-            <p><?php echo esc_html( wcmai_t( 'Manage product images for multiple marketing channels and save time with AI and bulk editing.', 'Gestisci le immagini prodotto per più canali marketing e risparmia tempo con AI e modifica in blocco.' ) ); ?></p>
-            <p><a class="button button-primary" href="<?php echo esc_url( $this->pro_url() ); ?>"><?php echo esc_html( wcmai_t( 'Upgrade to PRO', 'Passa a PRO' ) ); ?> &rarr;</a>
-            <?php if ( $dismiss ) : ?>
-                <a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wcmai_dismiss_pro' ), 'wcmai_dismiss_pro' ) ); ?>"><?php echo esc_html( wcmai_t( 'Dismiss', 'Nascondi' ) ); ?></a>
-            <?php endif; ?></p>
-        </div>
+        <section class="wcmai-pro-offer" aria-label="<?php echo esc_attr( wcmai_t( 'Optional PRO edition', 'Versione PRO facoltativa' ) ); ?>">
+            <div class="wcmai-pro-offer__content">
+                <p class="wcmai-pro-offer__eyebrow"><?php echo esc_html( wcmai_t( 'Optional upgrade', 'Upgrade facoltativo' ) ); ?></p>
+                <h2><?php echo esc_html( wcmai_t( 'More control over product images with PRO', 'Più controllo sulle immagini prodotto con PRO' ) ); ?></h2>
+                <p><?php echo esc_html( wcmai_t( 'Manage Google Merchant, Meta, Pinterest and TikTok Shop images with bulk tools, channel fallbacks and CSV export. Prepare optional AI drafts and review them before approval.', 'Gestisci le immagini per Google Merchant, Meta, Pinterest e TikTok Shop con strumenti massivi, fallback per canale ed esportazione CSV. Prepara bozze AI facoltative e controllale prima di approvarle.' ) ); ?></p>
+                <p class="description"><?php echo esc_html( wcmai_t( 'AI requires your own OpenAI API key. OpenAI usage is billed separately from the PRO license. FREE features remain available.', 'L’AI richiede una chiave API OpenAI personale. L’utilizzo di OpenAI è fatturato separatamente dalla licenza PRO. Le funzionalità FREE rimangono disponibili.' ) ); ?></p>
+            </div>
+            <p class="wcmai-pro-offer__action"><a class="button button-primary" href="<?php echo esc_url( $this->pro_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( wcmai_t( 'Explore PRO options', 'Scopri le opzioni PRO' ) ); ?> &rarr;</a></p>
+        </section>
         <?php
     }
     protected function image_class() { return WCMAI_Images::class; }
