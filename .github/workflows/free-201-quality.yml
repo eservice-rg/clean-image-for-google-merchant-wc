@@ -127,6 +127,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Configure disposable WordPress and WooCommerce
+        id: setup_wordpress
         run: |
           wp core download
           wp config create --dbname=wordpress --dbuser=root --dbpass=ci-test-only --dbhost=127.0.0.1:3306
@@ -209,14 +210,19 @@ jobs:
             foreach (array($simple, $variation) as $p) {
               $id = $p->get_id();
               $result = WCMAI_Images::assign($id, "gm", $dedicated);
-              if (is_wp_error($result) || $result["id"] !== $dedicated || wc_get_product($id)->get_image_id() !== $original) { throw new Exception("Assignment changed storefront image or failed"); }
+              if (is_wp_error($result)) { throw new Exception("Assignment error: ".$result->get_error_code()); }
+              echo wp_json_encode(array("product"=>$id,"assigned"=>$result["id"],"expected"=>$dedicated,"storefront"=>wc_get_product($id)->get_image_id(),"original"=>$original)).PHP_EOL;
+              if ((int)$result["id"] !== (int)$dedicated || (int)wc_get_product($id)->get_image_id() !== (int)$original) { throw new Exception("Assignment changed storefront image or failed"); }
               $result = WCMAI_Images::reset($id, "gm");
-              if (is_wp_error($result) || $result["id"] !== $original || wc_get_product($id)->get_image_id() !== $original) { throw new Exception("Fallback regression"); }
+              if (is_wp_error($result)) { throw new Exception("Reset error: ".$result->get_error_code()); }
+              if ((int)$result["id"] !== (int)$original || (int)wc_get_product($id)->get_image_id() !== (int)$original) { throw new Exception("Fallback regression: ".wp_json_encode($result)); }
             }
             if (hash_file("sha256", $upload["file"]) !== $original_hash) { throw new Exception("Original file changed"); }
             echo "Simple and variation assignment/reset; untouched storefront image and original file: PASS";
           '
       - name: Start disposable WordPress
+        id: start_wordpress
+        if: ${{ !cancelled() && steps.setup_wordpress.outcome == 'success' }}
         run: |
           wp server --host=127.0.0.1 --port=8888 > "$RUNNER_TEMP/wp-server.log" 2>&1 &
           for i in {1..30}; do
@@ -226,6 +232,7 @@ jobs:
           cat "$RUNNER_TEMP/wp-server.log"
           exit 1
       - name: Bilingual UI and dashboard screenshot test
+        if: ${{ !cancelled() && steps.start_wordpress.outcome == 'success' }}
         run: node .github/tests/free-ui.spec.cjs
       - name: Upload screenshots
         if: always()
