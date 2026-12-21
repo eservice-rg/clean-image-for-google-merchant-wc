@@ -13,6 +13,7 @@ class WCMAI_Admin {
 
     public function __construct() {
         add_action( 'admin_notices', array( $this, 'pro_notice' ) );
+        add_filter( 'plugin_action_links_' . plugin_basename( WCMAI_FILE ), array( $this, 'pro_action_link' ), 999 );
         add_action( 'admin_post_wcmai_dismiss_pro', array( $this, 'dismiss_pro' ) );
         add_action( 'add_meta_boxes_product', array( $this, 'add_product_metabox' ) );
         add_action( 'save_post_product', array( $this, 'save_product_meta' ), 30 );
@@ -29,10 +30,20 @@ class WCMAI_Admin {
         if ( ! current_user_can( 'manage_woocommerce' ) ) { return false; }
         if ( ! function_exists( 'wmcaim_fs' ) ) { return false; }
         $fs = wmcaim_fs();
-        return is_object( $fs ) && method_exists( $fs, 'can_use_premium_code' ) && ! $fs->can_use_premium_code();
+        return is_object( $fs ) && method_exists( $fs, 'is_premium' ) && ! $fs->is_premium()
+            && method_exists( $fs, 'can_use_premium_code' ) && ! $fs->can_use_premium_code();
     }
     private function pro_url() {
         return 'https://checkout.freemius.com/plugin/22267/plan/37252/';
+    }
+    public function pro_action_link( $links ) {
+        if ( ! $this->show_pro_offer() ) { return $links; }
+        // Freemius uses the 'upgrade' key. Keep one upgrade action, even when
+        // its license/opt-in state prevents the SDK from adding its own link.
+        if ( ! isset( $links['upgrade'] ) ) {
+            $links['upgrade'] = '<a href="' . esc_url( $this->pro_url() ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( wcmai_t( 'Upgrade to PRO', 'Passa a PRO' ) ) . '</a>';
+        }
+        return $links;
     }
     public function dismiss_pro() {
         if ( ! current_user_can( 'manage_options' ) ) {
