@@ -114,9 +114,7 @@ jobs:
           curl -fL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.0.zip -o ci-fixtures/previous.zip
           cat > .wp-env.json <<'JSON'
           {
-            "plugins": [
-              "https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip"
-            ],
+            "testsEnvironment": false,
             "mappings": {"wp-content/wcmai-fixtures": "./ci-fixtures"},
             "config": {
               "WP_DEBUG": true
@@ -124,7 +122,7 @@ jobs:
           }
           JSON
           npx wp-env start
-          npx wp-env run cli wp plugin activate woocommerce
+          npx wp-env run cli wp plugin install woocommerce --activate
           npx wp-env run cli wp plugin install wp-content/wcmai-fixtures/candidate.zip --activate
           npx wp-env run cli wp plugin get clean-image-for-google-merchant-wc --field=version | grep -Fx 2.0.1
           npx wp-env run cli wp plugin deactivate clean-image-for-google-merchant-wc
