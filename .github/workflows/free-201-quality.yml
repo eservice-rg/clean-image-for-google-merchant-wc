@@ -96,6 +96,19 @@ jobs:
           if-no-files-found: error
   wordpress-integration:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-only
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,32 +116,38 @@ jobs:
           node-version: '22'
       - name: Install isolated WordPress test tools
         run: |
-          npm install --no-save @wordpress/env playwright
+          php -v
+          php -m
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$RUNNER_TEMP/wp-cli.phar"
+          # The test wrapper uses a private, disposable database and site path.
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/wordpress"
+          printf '#!/bin/sh\nexec php "%s/wp-cli.phar" --path="%s/wordpress" "$@"\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/wp"
+          chmod +x "$RUNNER_TEMP/bin/wp"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Configure disposable WordPress and WooCommerce
         run: |
+          wp core download
+          wp config create --dbname=wordpress --dbuser=root --dbpass=ci-test-only --dbhost=127.0.0.1:3306
+          wp core install --url=http://localhost:8888 --title="Clean Image QA" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
+          wp config set WP_DEBUG true --raw
+          wp config set WP_DEBUG_DISPLAY false --raw
+          wp plugin install woocommerce --activate
+          wp plugin is-active woocommerce
+          wp eval 'WC_Install::install();'
           mkdir -p ci-fixtures/clean-image-for-google-merchant-wc
           cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt ci-fixtures/clean-image-for-google-merchant-wc/
           cp -R includes assets vendor ci-fixtures/clean-image-for-google-merchant-wc/
           (cd ci-fixtures && zip -qr candidate.zip clean-image-for-google-merchant-wc)
           curl -fL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.0.zip -o ci-fixtures/previous.zip
-          cat > .wp-env.json <<'JSON'
-          {
-            "testsEnvironment": false,
-            "mappings": {"wp-content/wcmai-fixtures": "./ci-fixtures"},
-            "config": {
-              "WP_DEBUG": true
-            }
-          }
-          JSON
-          npx wp-env start
-          npx wp-env run cli wp plugin install woocommerce --activate
-          npx wp-env run cli wp plugin install wp-content/wcmai-fixtures/candidate.zip --activate
-          npx wp-env run cli wp plugin get clean-image-for-google-merchant-wc --field=version | grep -Fx 2.0.1
-          npx wp-env run cli wp plugin deactivate clean-image-for-google-merchant-wc
-          npx wp-env run cli wp plugin install wp-content/wcmai-fixtures/previous.zip --force --activate
-          npx wp-env run cli wp plugin get clean-image-for-google-merchant-wc --field=version | grep -Fx 2.0.0
-          npx wp-env run cli wp eval '
+          wp plugin install "$PWD/ci-fixtures/candidate.zip" --activate
+          wp plugin is-active clean-image-for-google-merchant-wc
+          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.1
+          wp plugin deactivate clean-image-for-google-merchant-wc
+          wp plugin install "$PWD/ci-fixtures/previous.zip" --force --activate
+          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.0
+          wp eval '
             $p = new WC_Product_Simple();
             $p->set_name("Before update");
             $id = $p->save();
@@ -136,29 +155,40 @@ jobs:
             update_option("wcmai_ci_product", $id);
             update_option("wcmai_ui_language", "it");
           '
-          npx wp-env run cli wp plugin install wp-content/wcmai-fixtures/candidate.zip --force --activate
-          npx wp-env run cli wp plugin get clean-image-for-google-merchant-wc --field=version | grep -Fx 2.0.1
-          npx wp-env run cli wp eval '
+          wp plugin install "$PWD/ci-fixtures/candidate.zip" --force --activate
+          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = 2.0.1
+          wp eval '
             $id = get_option("wcmai_ci_product");
             if (get_post_meta($id, "_gm_image_url", true) !== "https://example.com/retained.jpg" || wcmai_get_feed_image_url($id) !== "https://example.com/retained.jpg" || get_option("wcmai_ui_language") !== "it") { throw new Exception("Upgrade data loss"); }
             echo "2.0.0 to 2.0.1 upgrade and metadata retention: PASS";
           '
-          npx wp-env run cli wp plugin list
+          wp plugin list
       - name: Product metadata regression (legacy URL must survive)
         run: |
-          npx wp-env run cli wp eval '
-            $id = wp_insert_post(array("post_type"=>"product","post_status"=>"publish","post_title"=>"CI legacy metadata test"));
-            if ( ! $id || is_wp_error($id) ) { throw new Exception("Cannot create product"); }
+          wp eval '
+            $p = new WC_Product_Simple();
+            $p->set_name("CI legacy metadata test");
+            $id = $p->save();
             $url = "https://example.com/unchanged-image.jpg";
             update_post_meta($id,"_gm_image_url",$url);
             $before = get_post_meta($id,"_gm_image_url",true);
             WCMAI_Images::sync_fallback($id);
-            wp_update_post(array("ID"=>$id,"post_title"=>"CI legacy metadata test updated"));
+            $p->set_name("CI legacy metadata test updated");
+            $p->save();
             $after = get_post_meta($id,"_gm_image_url",true);
             if ($before !== $url || $after !== $url) { throw new Exception("Legacy URL was changed"); }
             if (wcmai_get_feed_image_url($id) !== $url) { throw new Exception("Feed resolver changed legacy URL"); }
-            echo "Legacy metadata and resolver: PASS\\n";
+            echo "Legacy metadata and resolver: PASS";
           '
+      - name: Start disposable WordPress
+        run: |
+          wp server --host=127.0.0.1 --port=8888 > "$RUNNER_TEMP/wp-server.log" 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8888/wp-login.php >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/wp-server.log"
+          exit 1
       - name: Bilingual UI and dashboard screenshot test
         run: node .github/tests/free-ui.spec.cjs
       - name: Upload screenshots
@@ -168,6 +198,6 @@ jobs:
           name: free-2.0.1-dashboard-screenshots
           path: screenshots/
           if-no-files-found: warn
-      - name: Stop disposable WordPress
-        if: always()
-        run: npx wp-env stop || true
+      - name: Server diagnostics
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/wp-server.log" 2>/dev/null || true
