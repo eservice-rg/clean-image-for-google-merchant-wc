@@ -16,3 +16,14 @@
 .wcmai-guide img {display:block;max-width:100%;width:auto;height:auto;border:1px solid #dcdcde}
 .wcmai-guide figcaption {color:#50575e;font-size:13px;margin-top:8px}
 .wcmai-guide li {margin:8px 0}
+
+/* Scoped, non-dismissible in-plugin upgrade panel; no global admin notices. */
+.wcmai-pro-offer{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;border-radius:4px;padding:20px 24px;margin:18px 0 24px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.wcmai-pro-offer__content{flex:1 1 420px;max-width:920px}
+.wcmai-pro-offer__eyebrow{font-weight:600;color:#2271b1;text-transform:uppercase;letter-spacing:.04em;font-size:12px;margin:0 0 6px}
+.wcmai-pro-offer h2{font-size:19px;line-height:1.35;margin:0 0 8px}
+.wcmai-pro-offer__content>p:not(.wcmai-pro-offer__eyebrow){margin:0 0 9px;line-height:1.55}
+.wcmai-pro-offer__content>p.description{color:#50575e;font-size:12px;margin-bottom:0}
+.wcmai-pro-offer__action{margin:0}
+.wcmai-pro-offer__action .button{white-space:nowrap}
+@media(max-width:782px){.wcmai-pro-offer{padding:16px;gap:12px}.wcmai-pro-offer__action,.wcmai-pro-offer__action .button{width:100%;text-align:center}}

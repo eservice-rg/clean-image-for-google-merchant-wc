@@ -1,4 +1,4 @@
-# Clean Image for Google Merchant — FREE
+# Clean Image for Google Merchant — FREE 2.0.1
 
 ![Clean Image for Google Merchant](.github/assets/banner-772x250.png)
 
