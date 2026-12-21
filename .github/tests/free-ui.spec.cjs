@@ -15,6 +15,12 @@ function wp(...args) {
   await page.locator('#user_pass').fill('password');
   await page.locator('#wp-submit').click();
   await page.waitForURL(/wp-admin/, {timeout:30000});
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard');
+  const skip = page.locator('#skip_activation');
+  if (await skip.isVisible()) {
+    await skip.click();
+    await page.waitForLoadState('domcontentloaded');
+  }
   for (const language of ['en','it']) {
     wp('option','update','wcmai_ui_language',language);
     await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard', {waitUntil:'domcontentloaded'});
@@ -45,6 +51,20 @@ function wp(...args) {
     assert.ok(await page.locator('#adminmenu a').filter({hasText:/^(Upgrade|Passa a PRO)$/i}).count() <= 1);
     await page.screenshot({path:'screenshots/plugins-'+language+'.png',fullPage:true});
   }
+  wp('user','create','qa-second','qa-second@example.test','--role=administrator','--user_pass=password');
+  const second=await browser.newPage({viewport:{width:1366,height:900}});
+  await second.goto('http://localhost:8888/wp-login.php');
+  await second.locator('#user_login').fill('qa-second');
+  await second.locator('#user_pass').fill('password');
+  await second.locator('#wp-submit').click();
+  await second.waitForURL(/wp-admin/);
+  await second.goto('http://localhost:8888/wp-admin/index.php');
+  assert.equal(await second.locator('.notice-info').filter({hasText:'Clean Image:'}).count(),1);
+  const denied=await second.request.get('http://localhost:8888/wp-admin/admin-post.php?action=wcmai_dismiss_pro');
+  assert.equal(denied.status(),403);
+  await second.reload();
+  assert.equal(await second.locator('.notice-info').filter({hasText:'Clean Image:'}).count(),1);
+  await second.screenshot({path:'screenshots/second-admin-notice.png',fullPage:true});
   await browser.close();
   console.log('Bilingual dashboard, single offer, checkout URL, per-user persistent dismiss: PASS');
 })().catch(err=>{console.error(err);process.exit(1)});
