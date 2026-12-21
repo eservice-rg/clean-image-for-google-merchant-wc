@@ -30,7 +30,8 @@ jobs:
           assert "render_pro_offer();" in admin
           assert "can_use_premium_code" in admin
           assert "current_user_can( 'manage_woocommerce' )" in admin
-          assert 'admin_notices' not in admin
+          assert 'admin_notices' in admin
+          assert 'wcmai_pro_notice_dismissed' in admin
           assert 'pro_action_link' not in admin
           assert 'wp_ajax_wcmai_set_channel_image' in admin
           assert 'save_product_meta' in admin
