@@ -96,18 +96,36 @@ jobs:
       - name: Verify actual installed premium version, data and update isolation
         run: |
           set -euo pipefail
-          wp --context=admin --user=qaadmin eval '
-            require_once ABSPATH."wp-admin/includes/plugin.php";
-            $free="clean-image-for-google-merchant-wc/clean-image-for-google-merchant-wc.php";
-            $pro="wc-multi-channel-ai-image-manager-premium/clean-image-for-google-merchant-wc.php";
-            $p=get_plugin_data(WP_PLUGIN_DIR."/".$pro,false,false);
-            if(is_plugin_active($free)||!is_plugin_active($pro)||$p["Version"]!=="2.0.0"||!wmcaim_fs()->can_use_premium_code()||!wmcaim_fs()->is_premium()){throw new Exception("Edition/entitlement assertion failed");}
-            $id=get_option("wcmai_qa_fixture");
-            if(get_post_meta($id,"_gm_image_url",true)!=="https://example.test/retained.jpg"||wcmai_get_feed_image_url($id)!=="https://example.test/retained.jpg")throw new Exception("Legacy data assertion failed");
-            echo "PASS: PRO 2.0.0 active, FREE 2.0.1 inactive; server license valid; legacy metadata and feed resolver retained.".PHP_EOL;
-            delete_site_transient("update_plugins"); wp_update_plugins(); $u=get_site_transient("update_plugins");
-            if(isset($u->response[$pro]) && (string)$u->response[$pro]->new_version==="2.0.1")throw new Exception("Unexpected FREE update for premium plugin");
-            echo "PASS: WordPress did not offer FREE 2.0.1 as an update to PRO 2.0.0.".PHP_EOL;
-          ' > "$RUNNER_TEMP/qa-final-result.log" 2>&1 || { grep -E '^PASS:|Assertion failed|assertion failed|Unexpected FREE update' "$RUNNER_TEMP/qa-final-result.log" || true; exit 1; }
-          grep '^PASS:' "$RUNNER_TEMP/qa-final-result.log"
-          rm -f "$RUNNER_TEMP/qa-final-result.log"
+          wp --skip-plugins --skip-themes plugin list --fields=name,status,version --format=table
+          export QA_STATUS="$RUNNER_TEMP/qa-final-status.txt"
+          trap 'rm -f "$RUNNER_TEMP/qa-final-result.log" "$QA_STATUS"' EXIT
+          cat > "$RUNNER_TEMP/qa-final.php" <<'PHP'
+          <?php
+          function qa_status($s){file_put_contents(getenv('QA_STATUS'),$s.PHP_EOL,FILE_APPEND);}
+          try {
+            require_once ABSPATH.'wp-admin/includes/plugin.php';
+            require_once ABSPATH.'wp-admin/includes/update.php';
+            $free='clean-image-for-google-merchant-wc/clean-image-for-google-merchant-wc.php';
+            $pro=''; $version='';
+            foreach(get_plugins() as $path=>$data){if(stripos($data['Name'],'Clean Image for Google Merchant Pro')!==false){$pro=$path;$version=$data['Version'];}}
+            qa_status('FREE active='.(int)is_plugin_active($free).'; PRO discovered='.(int)!empty($pro).'; PRO version='.$version.'; PRO active='.(int)(!empty($pro)&&is_plugin_active($pro)));
+            if(is_plugin_active($free)||empty($pro)||!is_plugin_active($pro)||$version!=='2.0.0'){qa_status('FAIL: installed edition assertion');exit(2);}
+            $fs=wmcaim_fs();
+            qa_status('premium code='.(int)$fs->is_premium().'; premium entitlement='.(int)$fs->can_use_premium_code());
+            if(!$fs->is_premium()||!$fs->can_use_premium_code()){qa_status('FAIL: premium entitlement after restart');exit(3);}
+            $id=get_option('wcmai_qa_fixture');
+            if(get_post_meta($id,'_gm_image_url',true)!=='https://example.test/retained.jpg'){qa_status('FAIL: legacy data assertion');exit(4);}
+            if(!function_exists('wcmai_get_feed_image_url')||wcmai_get_feed_image_url($id)!=='https://example.test/retained.jpg'){qa_status('FAIL: feed resolver assertion');exit(5);}
+            qa_status('PASS: PRO 2.0.0 active, FREE 2.0.1 inactive; server license valid; legacy metadata and feed resolver retained.');
+            delete_site_transient('update_plugins');wp_update_plugins();$u=get_site_transient('update_plugins');
+            if(!is_object($u)||!isset($u->checked[$pro])){qa_status('FAIL: WordPress update check did not include premium plugin');exit(6);}
+            if(isset($u->response[$pro])&&(string)$u->response[$pro]->new_version==='2.0.1'){qa_status('FAIL: Unexpected FREE update for premium plugin');exit(7);}
+            qa_status('PASS: WordPress update check did not offer FREE 2.0.1 as an update to PRO 2.0.0.');
+          } catch(Throwable $e){
+            qa_status('FAIL: verification exception '.get_class($e));
+            if(preg_match('/(?:undefined function|undefined method|Class)[ ]+([a-zA-Z0-9_\\:]+)(?:\(| |$)/',$e->getMessage(),$m))qa_status('Missing symbol: '.$m[1]);
+            exit(8);
+          }
+          PHP
+          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-final.php" > "$RUNNER_TEMP/qa-final-result.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null||true; echo 'Final verification did not complete.'; exit 1;fi
+          cat "$QA_STATUS"
