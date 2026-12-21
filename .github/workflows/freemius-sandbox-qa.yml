@@ -127,5 +127,11 @@ jobs:
             exit(8);
           }
           PHP
-          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-final.php" > "$RUNNER_TEMP/qa-final-result.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null||true; echo 'Final verification did not complete.'; exit 1;fi
+          if ! wp --context=cli --user=qaadmin eval-file "$RUNNER_TEMP/qa-final.php" > "$RUNNER_TEMP/qa-final-result.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null||true; echo 'Final verification did not complete.'; exit 1;fi
+          if test ! -s "$QA_STATUS"; then
+            echo 'WP-CLI verification did not execute; retrying with a native frontend bootstrap.'
+            export QA_ROOT="$RUNNER_TEMP/wordpress"
+            if ! php -r 'require getenv("QA_ROOT")."/wp-load.php";wp_set_current_user(1);require getenv("RUNNER_TEMP")."/qa-final.php";' >> "$RUNNER_TEMP/qa-final-result.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null || true; echo 'Native verification could not complete.'; exit 1;fi
+          fi
+          test -s "$QA_STATUS"
           cat "$QA_STATUS"
