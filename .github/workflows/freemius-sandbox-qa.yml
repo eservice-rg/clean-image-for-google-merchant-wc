@@ -37,10 +37,14 @@ jobs:
           wp core install --url=http://localhost:8888 --title='Freemius sandbox QA' --admin_user=qaadmin --admin_password='disposable-test-only' --admin_email=qa@example.test --skip-email
           wp config set FS_METHOD direct
           wp config set WP_DEBUG false --raw
-          wp plugin install woocommerce --activate
-          wp plugin install https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.1.zip --activate
+          wp plugin install woocommerce
+          wp plugin activate woocommerce || wp plugin is-active woocommerce
+          wp plugin is-active woocommerce
+          wp eval 'WC_Install::install();'
+          curl -fsSL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.1.zip -o "$RUNNER_TEMP/free.zip"
+          wp plugin install "$RUNNER_TEMP/free.zip" --activate
           wp plugin is-active clean-image-for-google-merchant-wc
-          test "$(wp plugin get clean-image-for-google-merchant-wc --field=version)" = '2.0.1'
+          test "$(wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version)" = '2.0.1'
           wp eval '$p=new WC_Product_Simple();$p->set_name("Sandbox migration fixture");$id=$p->save();update_post_meta($id,"_gm_image_url","https://example.test/retained.jpg");update_option("wcmai_qa_fixture",$id);'
           echo 'PASS: public FREE 2.0.1 activated; legacy metadata fixture created.'
       - name: Authenticate sandbox license and download via actual Freemius SDK
