@@ -25,10 +25,17 @@ function wp(...args) {
     const link = page.locator('.wcmai-pro-offer a');
     assert.equal(await link.getAttribute('href'),'https://checkout.freemius.com/plugin/22267/plan/37252/');
     await page.screenshot({path:'screenshots/plugin-dashboard-'+language+'.png',fullPage:true});
+    wp('user','meta','delete','1','wcmai_pro_notice_dismissed');
     await page.goto('http://localhost:8888/wp-admin/index.php',{waitUntil:'domcontentloaded'});
-    assert.equal(await page.locator('.wcmai-pro-offer').count(),0);
+    const notice = page.locator('.notice-info').filter({hasText: language==='it' ? 'Clean Image: strumenti PRO facoltativi' : 'Clean Image: optional PRO tools'});
+    assert.equal(await notice.count(),1);
     await page.screenshot({path:'screenshots/wp-dashboard-'+language+'.png',fullPage:true});
+    await notice.getByRole('link',{name:language==='it'?'Nascondi definitivamente':'Dismiss permanently'}).click();
+    await page.waitForURL(/wp-admin\\/index.php/, {timeout:30000});
+    await page.reload();
+    assert.equal(await page.locator('.notice-info').filter({hasText:'Clean Image:'}).count(),0);
+    await page.screenshot({path:'screenshots/wp-dashboard-dismissed-'+language+'.png',fullPage:true});
   }
   await browser.close();
-  console.log('Bilingual dashboard, single offer, checkout URL, absence of site-wide notice: PASS');
+  console.log('Bilingual dashboard, single offer, checkout URL, per-user persistent dismiss: PASS');
 })().catch(err=>{console.error(err);process.exit(1)});
