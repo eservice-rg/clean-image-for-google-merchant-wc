@@ -133,6 +133,7 @@ jobs:
           wp core install --url=http://localhost:8888 --title="Clean Image QA" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
           wp config set WP_DEBUG true --raw
           wp config set WP_DEBUG_DISPLAY false --raw
+          wp config set WP_DEBUG_LOG true --raw
           wp plugin install woocommerce --activate
           wp plugin is-active woocommerce
           wp eval 'WC_Install::install();'
@@ -152,15 +153,18 @@ jobs:
           wp plugin install "$PWD/ci-fixtures/previous.zip" --force --activate
           wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
           grep -Fx 2.0.0 /tmp/wcmai-version.txt
-          wp eval '
+          wp --user=admin eval '
             $p = new WC_Product_Simple();
             $p->set_name("Before update");
             $id = $p->save();
             update_post_meta($id, "_gm_image_url", "https://example.com/retained.jpg");
             update_option("wcmai_ci_product", $id);
             update_option("wcmai_ui_language", "it");
+            echo "Saved pre-update product ".$id.PHP_EOL;
           '
-          wp plugin install "$PWD/ci-fixtures/candidate.zip" --force --activate
+          echo "Installing candidate over the active 2.0.0 using WordPress core upgrader"
+          wp plugin install "$PWD/ci-fixtures/candidate.zip" --force --skip-plugins --skip-themes
+          wp plugin is-active clean-image-for-google-merchant-wc
           wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
           grep -Fx 2.0.1 /tmp/wcmai-version.txt
           wp eval '
@@ -232,4 +236,6 @@ jobs:
           if-no-files-found: warn
       - name: Server diagnostics
         if: failure()
-        run: tail -100 "$RUNNER_TEMP/wp-server.log" 2>/dev/null || true
+        run: |
+          tail -100 "$RUNNER_TEMP/wp-server.log" 2>/dev/null || true
+          tail -100 "$RUNNER_TEMP/wordpress/wp-content/debug.log" 2>/dev/null || true
