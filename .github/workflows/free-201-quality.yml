@@ -83,3 +83,58 @@ jobs:
           name: clean-image-for-google-merchant-wc-2.0.1-candidate
           path: dist/clean-image-for-google-merchant-wc-2.0.1-candidate.zip
           if-no-files-found: error
+  wordpress-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated WordPress test tools
+        run: |
+          npm install --no-save @wordpress/env playwright
+          npx playwright install --with-deps chromium
+      - name: Configure disposable WordPress and WooCommerce
+        run: |
+          cat > .wp-env.json <<'JSON'
+          {
+            "plugins": [
+              "https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip",
+              "."
+            ],
+            "config": {
+              "WP_DEBUG": true
+            }
+          }
+          JSON
+          npx wp-env start
+          npx wp-env run cli wp plugin activate woocommerce
+          npx wp-env run cli wp plugin activate clean-image-for-google-merchant-wc
+          npx wp-env run cli wp plugin list
+      - name: Product metadata regression (legacy URL must survive)
+        run: |
+          npx wp-env run cli wp eval '
+            $id = wp_insert_post(array("post_type"=>"product","post_status"=>"publish","post_title"=>"CI legacy metadata test"));
+            if ( ! $id || is_wp_error($id) ) { throw new Exception("Cannot create product"); }
+            $url = "https://example.com/unchanged-image.jpg";
+            update_post_meta($id,"_gm_image_url",$url);
+            $before = get_post_meta($id,"_gm_image_url",true);
+            WCMAI_Images::sync_fallback($id);
+            wp_update_post(array("ID"=>$id,"post_title"=>"CI legacy metadata test updated"));
+            $after = get_post_meta($id,"_gm_image_url",true);
+            if ($before !== $url || $after !== $url) { throw new Exception("Legacy URL was changed"); }
+            if (wcmai_get_feed_image_url($id) !== $url) { throw new Exception("Feed resolver changed legacy URL"); }
+            echo "Legacy metadata and resolver: PASS\\n";
+          '
+      - name: Bilingual UI and dashboard screenshot test
+        run: node .github/tests/free-ui.spec.cjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-2.0.1-dashboard-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+      - name: Stop disposable WordPress
+        if: always()
+        run: npx wp-env stop || true
