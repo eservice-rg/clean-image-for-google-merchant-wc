@@ -58,10 +58,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Stage production-only plugin files
+        run: |
+          mkdir -p build/clean-image-for-google-merchant-wc
+          cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt build/clean-image-for-google-merchant-wc/
+          cp -R includes assets vendor build/clean-image-for-google-merchant-wc/
       - name: Official WordPress Plugin Check
         uses: wordpress/plugin-check-action@v1
         with:
-          build-dir: './'
+          build-dir: './build/clean-image-for-google-merchant-wc'
           slug: clean-image-for-google-merchant-wc
   package-candidate:
     needs: [php-and-static, wordpress-plugin-check]
