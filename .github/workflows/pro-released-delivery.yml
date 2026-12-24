@@ -143,7 +143,7 @@ jobs:
           from pathlib import Path
           import os, hashlib
           root=Path(os.environ['RUNNER_TEMP'])/'wordpress/wp-content/plugins/wc-multi-channel-ai-image-manager-premium'
-          files=sorted(p for p in root.rglob('*') if p.is_file())
+          files=sorted((p for p in root.rglob('*') if p.is_file()), key=lambda p:p.as_posix())
           digest=hashlib.sha256(b''.join(p.relative_to(root).as_posix().encode()+b'\0'+hashlib.sha256(p.read_bytes()).digest() for p in files)).hexdigest()
           print('Delivered file count and digest',len(files),digest)
           assert len(files)==225 and digest=='98ef69ccdc206c39ac1ac7e169e4926a5d52f1c52f4bec0c75c7a511e25db349'
