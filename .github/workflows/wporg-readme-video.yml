@@ -18,8 +18,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
-          command -v svn
+          if [[ -z "$SVN_USERNAME" || -z "$SVN_PASSWORD" ]]; then echo "SVN secrets unavailable"; exit 1; fi
+          echo "SVN secrets are available"
+          if ! command -v svn; then sudo apt-get update -qq && sudo apt-get install -y subversion; fi
           URL=https://plugins.svn.wordpress.org/clean-image-for-google-merchant-wc
           svn checkout --depth empty "$URL" svn-wc
           svn update --set-depth files svn-wc/trunk
