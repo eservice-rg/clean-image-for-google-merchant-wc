@@ -12,6 +12,8 @@ class WCMAI_Admin {
     const META_GM_IMAGE = WCMAI_Images::META_GM_IMAGE;
 
     public function __construct() {
+        add_action( 'admin_notices', array( $this, 'feed_notice' ) );
+        add_action( 'wp_ajax_wcmai_feed_notice', array( $this, 'variation_notice' ) );
         add_action( 'admin_notices', array( $this, 'pro_notice' ) );
         add_filter( 'plugin_action_links_' . plugin_basename( WCMAI_FILE ), array( $this, 'pro_action_link' ), 999 );
         add_action( 'admin_post_wcmai_dismiss_pro', array( $this, 'dismiss_pro' ) );
@@ -149,9 +151,71 @@ class WCMAI_Admin {
             if ( ! is_array( $field ) || ! is_string($field['operation'] ?? null) ) { continue; }
             $op = sanitize_key( $field['operation'] );
             if ( 'reset' === $op ) { $class::reset($id,$key); }
-            elseif ( 'select' === $op && is_scalar($field['id'] ?? null) ) { $class::assign($id,$key,absint($field['id'])); }
+            elseif ( 'select' === $op && is_scalar($field['id'] ?? null) ) {
+                $before = get_post_meta( $id, '_gm_image_url', true );
+                $saved = $class::assign( $id, $key, absint( $field['id'] ) );
+                $after = get_post_meta( $id, '_gm_image_url', true );
+                if ( 'gm' === $key && ! is_wp_error( $saved ) && $after && $before !== $after && $after === $saved['url'] ) {
+                    $parent = 'product_variation' === get_post_type( $id ) ? wp_get_post_parent_id( $id ) : $id;
+                    $ajax = wp_doing_ajax();
+                    set_transient( $this->notice_key( $parent, $ajax ), 1, 60 );
+                    if ( ! $ajax ) {
+                        add_filter( 'redirect_post_location', static function ( $location ) {
+                            return add_query_arg( 'wcmai_saved', '1', $location );
+                        } );
+                    }
+                }
+            }
         }
     }
+    private function notice_key( $id, $ajax ) {
+        return 'wcmai_feed_' . get_current_user_id() . '_' . absint( $id ) . '_' . (int) $ajax;
+    }
+
+    public function variation_notice() {
+        check_ajax_referer( 'wcmai_ai_nonce', 'nonce' );
+        $id = isset( $_POST['product'] ) ? absint( $_POST['product'] ) : 0;
+        ob_start();
+        $this->render_saved_notice( $id, true );
+        wp_send_json_success( ob_get_clean() );
+    }
+
+    public function feed_notice() {
+        global $post, $pagenow;
+        if ( 'post.php' === $pagenow && $post instanceof WP_Post && isset( $_GET['wcmai_saved'] ) ) {
+            $this->render_saved_notice( $post->ID, false );
+        }
+    }
+
+    private function render_saved_notice( $id, $ajax ) {
+        $key = $this->notice_key( $id, $ajax );
+        if ( ! WCMAI_Images::can_edit( $id ) || ! get_transient( $key ) || ! delete_transient( $key ) ) {
+            return;
+        }
+        $plugins = array(
+            'webappick-product-feed-for-woocommerce/woo-feed.php' => 'CTX Feed',
+            'woo-product-feed-pro/woocommerce-sea.php' => 'Product Feed PRO',
+            'wp-all-export/wp-all-export.php' => 'WP All Export',
+            'google-listings-and-ads/google-listings-and-ads.php' => 'Google for WooCommerce',
+            'best-woocommerce-feed/rex-product-feed.php' => 'Product Feed Manager',
+            'product-feed-manager-for-woocommerce/enhanced-ecommerce-google-analytics.php' => 'Conversios',
+        );
+        $active = array_filter( $plugins, 'is_plugin_active', ARRAY_FILTER_USE_KEY );
+        ?>
+        <div class="notice notice-success is-dismissible wcmai-feed-notice" role="status">
+            <p><strong><?php echo esc_html( wcmai_t( 'Merchant image saved.', 'Immagine Merchant salvata.' ) ); ?></strong>
+            <?php if ( $active ) { echo esc_html( wcmai_t( 'Detected plugins: ', 'Plugin rilevati: ' ) . implode( ', ', $active ) ); } ?></p>
+            <p><?php echo esc_html( wcmai_t( 'Saving does not update your feed. If your exporter supports custom fields, map this key to image_link and keep the product image when empty.', 'Il salvataggio non aggiorna il feed. Se il tuo esportatore supporta i campi personalizzati, associa questa chiave a image_link e mantieni l’immagine prodotto quando il campo è vuoto.' ) ); ?>
+            <label><?php echo esc_html( wcmai_t( 'Copy field name', 'Copia nome campo' ) ); ?>
+            <input readonly type="text" value="_gm_image_url" size="16" dir="ltr"></label></p>
+            <p><?php echo esc_html( wcmai_t( 'Regenerate the feed and check the exported URL before submitting.', 'Rigenera il feed e controlla l’URL esportato prima dell’invio.' ) ); ?>
+            <?php if ( current_user_can( 'manage_woocommerce' ) ) : ?>
+            <a href="<?php echo esc_url( $this->page_url( 'wcmai-guide' ) . '#feed' ); ?>"><?php echo esc_html( wcmai_t( 'Check your feed', 'Verifica il feed' ) ); ?></a>
+            <?php endif; ?></p>
+        </div>
+        <?php
+    }
+
     public function save_product_meta( $id ) {
         if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) || ! WCMAI_Images::can_edit($id) ) { return; }
         $nonce = isset($_POST['wcmai_meta_nonce']) && is_string($_POST['wcmai_meta_nonce']) ? sanitize_text_field(wp_unslash($_POST['wcmai_meta_nonce'])) : '';
@@ -177,7 +241,7 @@ class WCMAI_Admin {
         if ( ! in_array($hook,array('post.php','post-new.php'),true) && false === strpos($screen->id,'wcmai-') ) { return; }
         wp_enqueue_media();
         wp_enqueue_style('wcmai-admin',plugins_url('assets/admin.css',WCMAI_FILE),array(),WCMAI_VERSION);
-        wp_enqueue_script('wcmai-admin',plugins_url('assets/js/wcmai-admin.js',WCMAI_FILE),array('jquery'),WCMAI_VERSION,true);
+        wp_enqueue_script('wcmai-admin',plugins_url('assets/js/wcmai-admin.js',WCMAI_FILE),array('jquery','wp-i18n'),WCMAI_VERSION,true);
         wp_localize_script('wcmai-admin','WCMai',array(
             'select'=>wcmai_t('Select image','Seleziona immagine'),
             'use'=>wcmai_t('Use this image','Usa questa immagine'),

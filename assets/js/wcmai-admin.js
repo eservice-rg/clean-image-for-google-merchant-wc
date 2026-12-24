@@ -34,3 +34,19 @@ jQuery(function ($) {
         setPending($(this).closest('.wcmai-field'), 'reset');
     });
 });
+
+jQuery(function ($) {
+    $(document).on('focus click', '.wcmai-feed-notice input', function () { this.select(); });
+    $(document).on('woocommerce_variations_saved', function () {
+        $.post(WCMai.ajaxUrl, {
+            action: 'wcmai_feed_notice', nonce: WCMai.nonce, product: $('#post_ID').val()
+        }).done(function (response) {
+            if (!response.success || !response.data) return;
+            $('.wcmai-feed-notice').remove();
+            const notice = $(response.data).insertAfter('#woocommerce-product-data .woocommerce_variations');
+            $('<button type="button" class="notice-dismiss"></button>')
+                .attr('aria-label', wp.i18n.__('Dismiss this notice.'))
+                .on('click', function () { notice.remove(); }).appendTo(notice);
+        });
+    });
+});
