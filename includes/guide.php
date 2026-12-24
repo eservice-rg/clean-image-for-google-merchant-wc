@@ -33,6 +33,9 @@ $wcmai_chapters=array(
 <?php foreach($wcmai_chapters as $wcmai_id=>$wcmai_item): ?>
 <section id="<?php echo esc_attr($wcmai_id); ?>"><h2><?php echo esc_html($wcmai_item[0]); ?></h2><ul>
 <?php foreach($wcmai_item[1] as $wcmai_entry): ?><li><?php echo esc_html($wcmai_entry); ?></li><?php endforeach; ?></ul>
+<?php if ( 'feed' === $wcmai_id ) :
+    foreach ( $this->feed_examples() as $wcmai_example ) { $this->feed_example( $wcmai_example ); }
+endif; ?>
 <?php $wcmai_file='assets/guide/'.(wcmai_it()?'it':'en').'/'.$wcmai_id.'.png'; if (is_file(plugin_dir_path(WCMAI_FILE).$wcmai_file)): ?>
 <figure><a href="<?php echo esc_url(plugins_url($wcmai_file,WCMAI_FILE)); ?>"><img src="<?php echo esc_url(plugins_url($wcmai_file,WCMAI_FILE)); ?>" alt="<?php echo esc_attr($wcmai_item[0]); ?>" loading="lazy"></a><figcaption><?php echo esc_html(wcmai_t('Screenshot from the test installation; click to enlarge.','Schermata dell’installazione di collaudo; fai clic per ingrandire.')); ?></figcaption></figure>
 <?php endif; if ('feed'===$wcmai_id): ?><p><a href="https://support.google.com/merchants/answer/6324350" target="_blank" rel="noopener noreferrer"><?php echo esc_html(wcmai_t('Official Google image requirements','Requisiti ufficiali Google per le immagini')); ?></a></p><?php endif; ?>

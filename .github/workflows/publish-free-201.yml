@@ -48,7 +48,7 @@ jobs:
             echo "Release already exists; refusing to overwrite an immutable release."
             exit 1
           fi
-          gh release create "$VERSION" "approved/$SLUG-$VERSION.zip" --target "$GITHUB_SHA" --title "Clean Image FREE $VERSION" --notes "Bilingual, optional PRO promotion; permanent dashboard notice dismissal and deduplicated upgrade link. Existing FREE image and feed behavior unchanged."
+          gh release create "$VERSION" "approved/$SLUG-$VERSION.zip" --target "$GITHUB_SHA" --title "Clean Image FREE $VERSION" --notes "Check the image URL in your feed after saving a Merchant image. Includes bilingual guidance and screenshots."
       - name: Publish the same files to WordPress.org SVN
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
@@ -66,9 +66,10 @@ jobs:
           # The approved release only changes four existing production files.
           # Refuse unexpected repository drift; never write the assets directory.
           diff -qr --exclude=.svn svn-wc/trunk "approved/$SLUG" || true
-          for f in readme.txt "$SLUG.php" includes/class-wcmai-admin.php assets/admin.css; do
+          for f in readme.txt "$SLUG.php" includes/class-wcmai-admin.php includes/guide.php assets/js/wcmai-admin.js assets/guide/feed-{adt,rex,wpa}.png; do
             cp "approved/$SLUG/$f" "svn-wc/trunk/$f"
           done
+          svn add svn-wc/trunk/assets/guide/feed-{adt,rex,wpa}.png
           diff -qr --exclude=.svn svn-wc/trunk "approved/$SLUG"
           svn copy svn-wc/trunk "svn-wc/tags/$VERSION"
           svn status svn-wc

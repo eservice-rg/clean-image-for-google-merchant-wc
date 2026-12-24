@@ -212,6 +212,34 @@ jobs:
             $variable->set_name("QA variable product"); $variable->set_image_id($original); $variable->save();
             $variation = new WC_Product_Variation();
             $variation->set_parent_id($variable->get_id()); $variation->set_image_id($original); $variation->save();
+            require_once ABSPATH."wp-admin/includes/plugin.php";
+            $admin = new WCMAI_Admin();
+            global $post, $pagenow;
+            $pagenow = "post.php";
+            $_GET["wcmai_saved"] = "1";
+            foreach (array($simple, $variation) as $p) {
+              $id = $p->get_id();
+              $post = get_post($p === $simple ? $id : $variable->get_id());
+              if (wcmai_get_feed_image_url($id) !== wp_get_attachment_url($original) || metadata_exists("post",$id,"_gm_image_url")) { throw new Exception("Untouched fallback failure"); }
+              $input = array("gm"=>array("operation"=>"select","id"=>$dedicated));
+              $save = function() use ($admin,$p,$simple,$id,$input) {
+                if ($p === $simple) {
+                  $_POST["wcmai_fields"] = $input;
+                  $admin->save_product_meta($id);
+                } else {
+                  $_POST["wcmai_variations"][$id] = $input;
+                  $admin->save_variation($id,0);
+                }
+                ob_start(); $admin->feed_notice(); return ob_get_clean();
+              };
+              if ($save() || metadata_exists("post",$id,"_gm_image_url")) { throw new Exception("Nonce bypass"); }
+              $_POST["wcmai_meta_nonce"] = wp_create_nonce("wcmai_save_meta");
+              $_POST["wcmai_variation_nonce"][$id] = wp_create_nonce("wcmai_save_variation_".$id);
+              $notice = $save();
+              if (false === strpos($notice,"wcmai-feed-notice") || false === strpos($notice,"_gm_image_url") || $save()) { throw new Exception("Missing or repeated notice"); }
+              WCMAI_Images::reset($id,"gm");
+            }
+            echo "Feed reminder on change only and untouched fallback: PASS";
             foreach (array($simple, $variation) as $p) {
               $id = $p->get_id();
               $result = WCMAI_Images::assign($id, "gm", $dedicated);

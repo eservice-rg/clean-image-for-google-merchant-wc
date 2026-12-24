@@ -12,6 +12,10 @@ class WCMAI_Admin {
     const META_GM_IMAGE = WCMAI_Images::META_GM_IMAGE;
 
     public function __construct() {
+        add_filter( 'removable_query_args', static function ( $args ) {
+            $args[] = 'wcmai_saved';
+            return $args;
+        } );
         add_action( 'admin_notices', array( $this, 'feed_notice' ) );
         add_action( 'wp_ajax_wcmai_feed_notice', array( $this, 'variation_notice' ) );
         add_action( 'admin_notices', array( $this, 'pro_notice' ) );
@@ -208,11 +212,42 @@ class WCMAI_Admin {
             <p><?php echo esc_html( wcmai_t( 'Saving does not update your feed. If your exporter supports custom fields, map this key to image_link and keep the product image when empty.', 'Il salvataggio non aggiorna il feed. Se il tuo esportatore supporta i campi personalizzati, associa questa chiave a image_link e mantieni l’immagine prodotto quando il campo è vuoto.' ) ); ?>
             <label><?php echo esc_html( wcmai_t( 'Copy field name', 'Copia nome campo' ) ); ?>
             <input readonly type="text" value="_gm_image_url" size="16" dir="ltr"></label></p>
+            <?php foreach ( $this->feed_examples() as $plugin => $example ) :
+                if ( isset( $active[ $plugin ] ) ) { $this->feed_example( $example ); }
+            endforeach; ?>
             <p><?php echo esc_html( wcmai_t( 'Regenerate the feed and check the exported URL before submitting.', 'Rigenera il feed e controlla l’URL esportato prima dell’invio.' ) ); ?>
             <?php if ( current_user_can( 'manage_woocommerce' ) ) : ?>
             <a href="<?php echo esc_url( $this->page_url( 'wcmai-guide' ) . '#feed' ); ?>"><?php echo esc_html( wcmai_t( 'Check your feed', 'Verifica il feed' ) ); ?></a>
             <?php endif; ?></p>
         </div>
+        <?php
+    }
+
+    private function feed_examples() {
+        return array(
+            'best-woocommerce-feed/rex-product-feed.php' => array(
+                'Product Feed Manager', 'rex',
+                wcmai_t( 'Choose Google Shopping. In Required Attributes find Main Image [image_link]. Set Attribute Type to Attribute and select Gm image url under Assigned Values. Check g:image_link in the generated XML.', 'Scegli Google Shopping. In Required Attributes cerca Main Image [image_link]. Imposta Attribute Type su Attribute e seleziona Gm image url in Assigned Values. Controlla g:image_link nel file XML generato.' ),
+            ),
+            'wp-all-export/wp-all-export.php' => array(
+                'WP All Export', 'wpa',
+                wcmai_t( 'With the WooCommerce Product Export Add-On active, open All Export → New Export → WooCommerce Products → Customize Export File. For a CSV export, drag Custom Fields → _gm_image_url into the columns. Click the new column, set Column name to image_link and save. Check Preview. This does not configure the Google Shopping template.', 'Con Product Export Add-On per WooCommerce attivo, apri All Export → New Export → WooCommerce Products → Customize Export File. Per il CSV trascina Custom Fields → _gm_image_url tra le colonne. Fai clic sulla nuova colonna, imposta Column name su image_link e salva. Controlla Preview. Questa operazione non configura il modello Google Shopping.' ),
+            ),
+            'woo-product-feed-pro/woocommerce-sea.php' => array(
+                'Product Feed PRO', 'adt',
+                wcmai_t( 'In the Google Shopping feed open Field Mapping. Find Main image URL (g:image_link). Open the Main image selector and choose Added Custom Attributes → Gm image url. Check the generated XML before using it.', 'Nel feed Google Shopping apri Field Mapping. Cerca Main image URL (g:image_link). Apri il selettore Main image e scegli Added Custom Attributes → Gm image url. Controlla il file XML generato prima di utilizzarlo.' ),
+            ),
+        );
+    }
+
+    private function feed_example( $example ) {
+        list( $name, $slug, $steps ) = $example;
+        ?>
+        <details class="wcmai-feed-example">
+            <summary><strong><?php echo esc_html( $name ); ?></strong> — <?php echo esc_html( wcmai_t( 'Steps and screenshot', 'Passaggi e schermata' ) ); ?></summary>
+            <p><?php echo esc_html( $steps ); ?></p>
+            <img loading="lazy" style="max-width:100%;height:auto" src="<?php echo esc_url( plugins_url( 'assets/guide/feed-' . $slug . '.png', WCMAI_FILE ) ); ?>" alt="<?php echo esc_attr( $name . ' — image_link / _gm_image_url' ); ?>">
+        </details>
         <?php
     }
 
