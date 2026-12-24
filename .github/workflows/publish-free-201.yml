@@ -1,4 +1,4 @@
-name: Publish approved FREE 2.0.1
+name: Publish approved FREE 2.0.2
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: free-2-0-1-publish
+  group: free-2-0-2-publish
   cancel-in-progress: false
 jobs:
   publish:
@@ -20,7 +20,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.quality_run_id }}
       SLUG: clean-image-for-google-merchant-wc
-      VERSION: 2.0.1
+      VERSION: 2.0.2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,15 +30,15 @@ jobs:
           set -euo pipefail
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           read -r sha workflow event conclusion < <(gh run view "$RUN_ID" --json headSha,workflowName,event,conclusion --jq '[.headSha, (.workflowName | gsub(" ";"_")), .event, .conclusion] | @tsv')
-          test "$workflow" = FREE_2.0.1_quality_gate
+          test "$workflow" = FREE_2.0.2_quality_gate
           test "$event" = push
           test "$conclusion" = success
           git diff --exit-code "$sha" HEAD --
           gh run download "$RUN_ID" -n "$SLUG-$VERSION-candidate" -D approved
           unzip -t "approved/$SLUG-$VERSION-candidate.zip"
           unzip -q "approved/$SLUG-$VERSION-candidate.zip" -d approved
-          grep -Fx 'Stable tag: 2.0.1' "approved/$SLUG/readme.txt"
-          grep -F 'Version: 2.0.1' "approved/$SLUG/$SLUG.php"
+          grep -Fx 'Stable tag: 2.0.2' "approved/$SLUG/readme.txt"
+          grep -F 'Version: 2.0.2' "approved/$SLUG/$SLUG.php"
           mv "approved/$SLUG-$VERSION-candidate.zip" "approved/$SLUG-$VERSION.zip"
           sha256sum "approved/$SLUG-$VERSION.zip"
       - name: Publish GitHub release from the approved artifact

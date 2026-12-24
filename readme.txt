@@ -4,7 +4,7 @@ Tags: woocommerce, google merchant, product image, feed image
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -171,6 +171,10 @@ Use the [official Pro checkout](https://checkout.freemius.com/plugin/22267/plan/
 7. PRO — Channel defaults and optional AI configuration; API key hidden.
 
 == Changelog ==
+
+= 2.0.2 =
+* Show a dismissible feed reminder when the dedicated Merchant image URL changes.
+* Explain how to check image_link, variation URLs and product-image fallback in English and Italian.
 
 = 2.0.1 =
 * Adds a bilingual PRO upgrade panel in the Clean Image dashboard and a WordPress dashboard-only notice with permanent per-user dismissal.

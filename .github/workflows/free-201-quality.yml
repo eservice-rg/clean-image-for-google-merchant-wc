@@ -1,14 +1,14 @@
-name: FREE 2.0.1 quality gate
+name: FREE 2.0.2 quality gate
 on:
   push:
     branches:
-      - free-2.0.1-pro-promotion
+      - free-2.0.2-feed-guide
   pull_request:
     branches:
       - main
   workflow_dispatch:
 concurrency:
-  group: free-201-${{ github.ref }}
+  group: free-202-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   php-and-static:
@@ -26,10 +26,10 @@ jobs:
           main=Path('clean-image-for-google-merchant-wc.php').read_text()
           readme=Path('readme.txt').read_text()
           admin=Path('includes/class-wcmai-admin.php').read_text()
-          assert '* Version: 2.0.1' in main
-          assert "define( 'WCMAI_VERSION', '2.0.1' );" in main
-          assert 'Stable tag: 2.0.1' in readme
-          assert '= 2.0.1 =' in readme
+          assert '* Version: 2.0.2' in main
+          assert "define( 'WCMAI_VERSION', '2.0.2' );" in main
+          assert 'Stable tag: 2.0.2' in readme
+          assert '= 2.0.2 =' in readme
           assert "render_pro_offer();" in admin
           assert "can_use_premium_code" in admin
           assert "current_user_can( 'manage_woocommerce' )" in admin
@@ -85,14 +85,14 @@ jobs:
           cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt dist/clean-image-for-google-merchant-wc/
           cp -R includes assets vendor dist/clean-image-for-google-merchant-wc/
           cd dist
-          zip -qr clean-image-for-google-merchant-wc-2.0.1-candidate.zip clean-image-for-google-merchant-wc
-          unzip -t clean-image-for-google-merchant-wc-2.0.1-candidate.zip
-          sha256sum clean-image-for-google-merchant-wc-2.0.1-candidate.zip
+          zip -qr clean-image-for-google-merchant-wc-2.0.2-candidate.zip clean-image-for-google-merchant-wc
+          unzip -t clean-image-for-google-merchant-wc-2.0.2-candidate.zip
+          sha256sum clean-image-for-google-merchant-wc-2.0.2-candidate.zip
       - name: Upload candidate artifact (not a public release)
         uses: actions/upload-artifact@v4
         with:
-          name: clean-image-for-google-merchant-wc-2.0.1-candidate
-          path: dist/clean-image-for-google-merchant-wc-2.0.1-candidate.zip
+          name: clean-image-for-google-merchant-wc-2.0.2-candidate
+          path: dist/clean-image-for-google-merchant-wc-2.0.2-candidate.zip
           if-no-files-found: error
   wordpress-integration:
     runs-on: ubuntu-latest
@@ -150,15 +150,15 @@ jobs:
           cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt ci-fixtures/clean-image-for-google-merchant-wc/
           cp -R includes assets vendor ci-fixtures/clean-image-for-google-merchant-wc/
           (cd ci-fixtures && zip -qr candidate.zip clean-image-for-google-merchant-wc)
-          curl -fL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.0.zip -o ci-fixtures/previous.zip
+          curl -fL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.1.zip -o ci-fixtures/previous.zip
           wp plugin install "$PWD/ci-fixtures/candidate.zip" --activate
           wp plugin is-active clean-image-for-google-merchant-wc
           wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
-          grep -Fx 2.0.1 /tmp/wcmai-version.txt
+          grep -Fx 2.0.2 /tmp/wcmai-version.txt
           wp plugin deactivate clean-image-for-google-merchant-wc
           wp plugin install "$PWD/ci-fixtures/previous.zip" --force --activate
           wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
-          grep -Fx 2.0.0 /tmp/wcmai-version.txt
+          grep -Fx 2.0.1 /tmp/wcmai-version.txt
           wp --user=admin eval '
             $p = new WC_Product_Simple();
             $p->set_name("Before update");
@@ -168,15 +168,15 @@ jobs:
             update_option("wcmai_ui_language", "it");
             echo "Saved pre-update product ".$id.PHP_EOL;
           '
-          echo "Installing candidate over the active 2.0.0 using WordPress core upgrader"
+          echo "Installing candidate over the active 2.0.1 using WordPress core upgrader"
           wp plugin install "$PWD/ci-fixtures/candidate.zip" --force --skip-plugins --skip-themes
           wp plugin is-active clean-image-for-google-merchant-wc
           wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version | tee /tmp/wcmai-version.txt
-          grep -Fx 2.0.1 /tmp/wcmai-version.txt
+          grep -Fx 2.0.2 /tmp/wcmai-version.txt
           wp eval '
             $id = get_option("wcmai_ci_product");
             if (get_post_meta($id, "_gm_image_url", true) !== "https://example.com/retained.jpg" || wcmai_get_feed_image_url($id) !== "https://example.com/retained.jpg" || get_option("wcmai_ui_language") !== "it") { throw new Exception("Upgrade data loss"); }
-            echo "2.0.0 to 2.0.1 upgrade and metadata retention: PASS";
+            echo "2.0.1 to 2.0.2 upgrade and metadata retention: PASS";
           '
           wp plugin list
       - name: Product metadata regression (legacy URL must survive)
@@ -243,7 +243,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: free-2.0.1-dashboard-screenshots
+          name: free-2.0.2-dashboard-screenshots
           path: screenshots/
           if-no-files-found: warn
       - name: Server diagnostics

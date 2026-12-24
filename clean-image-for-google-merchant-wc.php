@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Clean Image for Google Merchant
  * Description: Separate WooCommerce catalog images for Google Merchant Center feeds without changing storefront images.
- * Version: 2.0.1
+ * Version: 2.0.2
  * Author: Davide Puzzo
  * Author URI: https://www.e-service-online.com
  * License: GPL-2.0-or-later
@@ -29,7 +29,7 @@ if ( defined( 'WCMAI_FILE' ) ) {
     add_action('admin_notices', static function(){ echo '<div class="notice notice-warning"><p>Clean Image: activate only one edition / attiva una sola edizione.</p></div>'; });
     return;
 }
-define( 'WCMAI_VERSION', '2.0.1' );
+define( 'WCMAI_VERSION', '2.0.2' );
 define( 'WCMAI_FILE', __FILE__ );
 if ( !function_exists( 'wmcaim_fs' ) ) {
     // Create a helper function for easy SDK access.
