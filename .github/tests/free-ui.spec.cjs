@@ -45,6 +45,16 @@ function wp(...args) {
     await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard', {waitUntil:'domcontentloaded'});
     await page.locator('.wcmai-pro-offer').waitFor();
     assert.equal(await page.locator('.wcmai-pro-offer').count(),1);
+    await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-guide#feed',{waitUntil:'domcontentloaded'});
+    assert.equal(await page.locator('#feed .wcmai-feed-example').count(),5);
+    assert.ok((await page.locator('#feed h2').innerText()).includes(language==='it' ? 'Hai preparato' : 'Images ready'));
+    for(const item of await page.locator('#feed .wcmai-feed-example').all()){
+      await item.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await item.locator('img').scrollIntoViewIfNeeded();
+      await item.locator('img').evaluate(img=>img.decode());
+    }
+    await page.goto('http://localhost:8888/wp-admin/admin.php?page=wcmai-dashboard',{waitUntil:'domcontentloaded'});
     const offer = await page.locator('.wcmai-pro-offer').innerText();
     assert.ok(offer.includes(language==='it' ? 'Scopri le opzioni PRO' : 'Explore PRO options'));
     const link = page.locator('.wcmai-pro-offer a');

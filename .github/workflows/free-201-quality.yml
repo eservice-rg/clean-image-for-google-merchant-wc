@@ -1,4 +1,4 @@
-name: Isolated CSV check
+name: FREE 2.0.2 quality gate
 on:
   push:
     branches:
@@ -11,6 +11,91 @@ concurrency:
   group: free-202-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  php-and-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP lint all plugin files
+        run: |
+          set -eu
+          find . -path './.git' -prune -o -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Validate release invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          main=Path('clean-image-for-google-merchant-wc.php').read_text()
+          readme=Path('readme.txt').read_text()
+          admin=Path('includes/class-wcmai-admin.php').read_text()
+          assert '* Version: 2.0.2' in main
+          assert "define( 'WCMAI_VERSION', '2.0.2' );" in main
+          assert 'Stable tag: 2.0.2' in readme
+          assert '= 2.0.2 =' in readme
+          assert "render_pro_offer();" in admin
+          assert "can_use_premium_code" in admin
+          assert "current_user_can( 'manage_woocommerce' )" in admin
+          for name in ('wpa','rex','adt','elex','wppfm'):
+              assert Path('assets/guide/feed-'+name+'.png').read_bytes().startswith(bytes.fromhex('89504e47'))
+          assert 'admin_notices' in admin
+          assert 'wcmai_pro_notice_dismissed' in admin
+          assert 'pro_action_link' in admin
+          assert "! $fs->is_premium()" in admin
+          assert "! isset( $links['upgrade'] )" in admin
+          assert 'wp_ajax_wcmai_set_channel_image' in admin
+          assert 'save_product_meta' in admin
+          assert 'woocommerce_after_product_object_save' in admin
+          assert 'checkout.freemius.com/plugin/22267/plan/37252/' in admin
+          assert 'OpenAI API key' in admin
+          assert 'chiave API OpenAI' in admin
+          assert 'https://api.openai.com' not in admin
+          print('Version, offer gating and FREE hooks: PASS')
+          PY
+      - name: JavaScript syntax
+        run: node --check assets/js/wcmai-admin.js
+      - name: PHP security pattern scan
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in [Path('clean-image-for-google-merchant-wc.php'), *Path('includes').glob('*.php')]:
+              s=p.read_text()
+              assert 'eval(' not in s, p
+              assert 'base64_decode(' not in s, p
+          print('Basic PHP danger pattern scan: PASS (not a comprehensive audit)')
+          PY
+  wordpress-plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage production-only plugin files
+        run: |
+          mkdir -p build/clean-image-for-google-merchant-wc
+          cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt build/clean-image-for-google-merchant-wc/
+          cp -R includes assets vendor build/clean-image-for-google-merchant-wc/
+      - name: Official WordPress Plugin Check
+        uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: './build/clean-image-for-google-merchant-wc'
+          slug: clean-image-for-google-merchant-wc
+  package-candidate:
+    needs: [php-and-static, wordpress-plugin-check, wordpress-integration]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build candidate ZIP without repository metadata
+        run: |
+          set -eu
+          mkdir -p dist/clean-image-for-google-merchant-wc
+          cp clean-image-for-google-merchant-wc.php readme.txt LICENSE.txt dist/clean-image-for-google-merchant-wc/
+          cp -R includes assets vendor dist/clean-image-for-google-merchant-wc/
+          cd dist
+          zip -qr clean-image-for-google-merchant-wc-2.0.2-candidate.zip clean-image-for-google-merchant-wc
+          unzip -t clean-image-for-google-merchant-wc-2.0.2-candidate.zip
+          sha256sum clean-image-for-google-merchant-wc-2.0.2-candidate.zip
+      - name: Upload candidate artifact (not a public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-image-for-google-merchant-wc-2.0.2-candidate
+          path: dist/clean-image-for-google-merchant-wc-2.0.2-candidate.zip
+          if-no-files-found: error
   wordpress-integration:
     runs-on: ubuntu-latest
     services:
@@ -181,46 +266,18 @@ jobs:
           done
           cat "$RUNNER_TEMP/wp-server.log"
           exit 1
-      - name: CSV check
-        run: |
-          wp plugin install wp-all-export product-export-for-woocommerce --activate
-          node <<'NODE'
-          const {chromium}=require("playwright");
-          const fs=require("node:fs");
-          (async()=>{
-           const b=await chromium.launch();
-           const p=await b.newPage({viewport:{width:1440,height:1000}});
-           const base='http://localhost:8888/';
-           const click=async text=>p.getByText(text,{exact:true}).filter({visible:true}).first().click();
-           try {
-           await p.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
-           await p.goto(base+'wp-login.php');
-           await p.fill('#user_login','admin'); await p.fill('#user_pass','password'); await p.click('#wp-submit');
-           await p.goto(base+'wp-admin/admin.php?page=pmxe-admin-export');
-           await click('Choose a post type...'); await click('WooCommerce Products');
-           await p.locator('input[value="Customize Export File"]:visible').click();
-           await p.getByText('Custom Fields').filter({visible:true}).first().click();
-           const field=p.getByText('_gm_image_url',{exact:true}).filter({visible:true}).first();
-           await field.dragTo(p.getByText('Parent Product ID',{exact:true}).filter({visible:true}).first());
-           await field.click();
-           const column=p.locator('.wp-all-export-field-options:visible input[type=text]').first();
-           await column.fill('image_link');
-           await p.locator('input[value=Save]:visible').click();
-           await p.locator('input[value=Continue]:visible').click();
-           await p.locator('input[value*="Confirm"]:visible, input[value*="Run Export"]:visible').first().click();
-           for(let i=0;i<50;i++){
-            await p.waitForTimeout(1000);
-            const dir=process.env.RUNNER_TEMP+'/wordpress/wp-content/uploads';
-            for(const path of fs.readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('.csv'))){
-              const csv=fs.readFileSync(dir+'/'+path,'utf8');
-              if(csv.includes('image_link')&&csv.includes('https://example.com/retained.jpg')){console.log('CSV mapping PASS');return;}
-            }
-           }
-           throw Error('CSV missing');
-           }finally{console.log((await p.locator('body').innerText()).slice(-550));console.log(await p.locator('input:visible').evaluateAll(a=>a.map(x=>x.value).slice(-6)));await b.close()}
-          })().catch(e=>{console.error(e);process.exit(1)});
-          
-          NODE
-      - name: Diagnostics
+      - name: Bilingual UI and dashboard screenshot test
+        if: ${{ !cancelled() && steps.start_wordpress.outcome == 'success' }}
+        run: node .github/tests/free-ui.spec.cjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-2.0.2-dashboard-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+      - name: Server diagnostics
         if: failure()
-        run: tail -20 "$RUNNER_TEMP/wordpress/wp-content/debug.log" || true
+        run: |
+          tail -100 "$RUNNER_TEMP/wp-server.log" 2>/dev/null || true
+          tail -100 "$RUNNER_TEMP/wordpress/wp-content/debug.log" 2>/dev/null || true

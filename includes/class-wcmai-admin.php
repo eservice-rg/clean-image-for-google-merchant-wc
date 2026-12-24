@@ -201,7 +201,9 @@ class WCMAI_Admin {
             'woo-product-feed-pro/woocommerce-sea.php' => 'Product Feed PRO',
             'wp-all-export/wp-all-export.php' => 'WP All Export',
             'google-listings-and-ads/google-listings-and-ads.php' => 'Google for WooCommerce',
-            'best-woocommerce-feed/rex-product-feed.php' => 'Product Feed Manager',
+            'best-woocommerce-feed/rex-product-feed.php' => 'Product Feed Manager (RexTheme)',
+            'wp-product-feed-manager/wp-product-feed-manager.php' => 'WP Feed Manager',
+            'elex-woocommerce-google-product-feed-plugin-basic/elex-product-feed-basic.php' => 'ELEX Google Shopping Basic',
             'product-feed-manager-for-woocommerce/enhanced-ecommerce-google-analytics.php' => 'Conversios',
         );
         $active = array_filter( $plugins, 'is_plugin_active', ARRAY_FILTER_USE_KEY );
@@ -212,21 +214,38 @@ class WCMAI_Admin {
             <p><?php echo esc_html( wcmai_t( 'Saving does not update your feed. If your exporter supports custom fields, map this key to image_link and keep the product image when empty.', 'Il salvataggio non aggiorna il feed. Se il tuo esportatore supporta i campi personalizzati, associa questa chiave a image_link e mantieni l’immagine prodotto quando il campo è vuoto.' ) ); ?>
             <label><?php echo esc_html( wcmai_t( 'Copy field name', 'Copia nome campo' ) ); ?>
             <input readonly type="text" value="_gm_image_url" size="16" dir="ltr"></label></p>
+            <?php if ( array_diff_key( $active, $this->feed_examples() ) ) : ?>
+            <p><?php echo esc_html( wcmai_t( 'For detected plugins without steps below, custom image mapping has not been verified.', 'Per i plugin rilevati senza istruzioni qui sotto la mappatura personalizzata non è verificata.' ) ); ?></p>
+            <?php endif; ?>
             <?php foreach ( $this->feed_examples() as $plugin => $example ) :
                 if ( isset( $active[ $plugin ] ) ) { $this->feed_example( $example ); }
             endforeach; ?>
             <p><?php echo esc_html( wcmai_t( 'Regenerate the feed and check the exported URL before submitting.', 'Rigenera il feed e controlla l’URL esportato prima dell’invio.' ) ); ?>
-            <?php if ( current_user_can( 'manage_woocommerce' ) ) : ?>
+            <?php if ( current_user_can( 'manage_woocommerce' ) && function_exists( 'get_plugin_page_hook' ) && get_plugin_page_hook( 'wcmai-guide', 'wcmai-dashboard' ) ) : ?>
             <a href="<?php echo esc_url( $this->page_url( 'wcmai-guide' ) . '#feed' ); ?>"><?php echo esc_html( wcmai_t( 'Check your feed', 'Verifica il feed' ) ); ?></a>
-            <?php endif; ?></p>
+            </p>
+            <?php else : ?>
+            </p>
+            <details><summary><?php echo esc_html( wcmai_t( 'Check your feed', 'Verifica il feed' ) ); ?></summary>
+                <?php $wcmai_feed_only = true; include __DIR__ . '/guide.php'; ?>
+            </details>
+            <?php endif; ?>
         </div>
         <?php
     }
 
     private function feed_examples() {
         return array(
+            'wp-product-feed-manager/wp-product-feed-manager.php' => array(
+                'WP Feed Manager', 'wppfm',
+                wcmai_t( 'In Feed Manager → Settings → Third party attributes, append _gm_image_url to the comma-separated list without removing existing entries. Leave the field, then open Feed Editor → Google Merchant Centre. Next to image_link click edit beside Featured Image. Choose _gm_image_url, then Save & Generate Feed → View Feed.', 'In Feed Manager → Settings → Third party attributes aggiungi _gm_image_url alla lista separata da virgole senza eliminare le altre voci. Esci dal campo e apri Feed Editor → Google Merchant Centre. Sulla riga image_link fai clic su edit accanto a Featured Image. Scegli _gm_image_url, poi Save & Generate Feed → View Feed.' ),
+            ),
+            'elex-woocommerce-google-product-feed-plugin-basic/elex-product-feed-basic.php' => array(
+                'ELEX Google Shopping Basic', 'elex',
+                wcmai_t( 'For simple products, open Create Feed, select XML and map the category. Under Map Attributes → Main image link choose _gm_image_url. Select Save & Continue → Generate Feed → View Feed. Verify the item is present. Variation export was marked Premium in the tested edition.', 'Per prodotti semplici apri Create Feed, scegli XML e associa la categoria. In Map Attributes → Main image link scegli _gm_image_url. Seleziona Save & Continue → Generate Feed → View Feed. Verifica la presenza del prodotto. Nella versione provata le varianti richiedono Premium.' ),
+            ),
             'best-woocommerce-feed/rex-product-feed.php' => array(
-                'Product Feed Manager', 'rex',
+                'Product Feed Manager (RexTheme)', 'rex',
                 wcmai_t( 'Choose Google Shopping. In Required Attributes find Main Image [image_link]. Set Attribute Type to Attribute and select Gm image url under Assigned Values. Check g:image_link in the generated XML.', 'Scegli Google Shopping. In Required Attributes cerca Main Image [image_link]. Imposta Attribute Type su Attribute e seleziona Gm image url in Assigned Values. Controlla g:image_link nel file XML generato.' ),
             ),
             'wp-all-export/wp-all-export.php' => array(

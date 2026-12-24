@@ -1,4 +1,5 @@
-# FREE 2.0.2 – punto 1 in lavorazione
+# Punto 1 – FREE 2.0.2
 
-Base main 688710e. Sandbox storica separata 61ce825, nessuna modifica PRO. Questo commit introduce l’avviso EN/IT su modifica URL e la guida generale. Sintassi JS verificata con node --check. Sei percorsi rilevati dai pacchetti WP.org, compatibilità ancora da collaudare. Google for WooCommerce usa l’allegato in WCProductAdapter. Non promettere il mapping.
-Prima del rilascio completare staging, prove di export e fallback, immagini reali, istruzioni specifiche, versione e quality gate. Nessuna pubblicazione. Restare al punto 1.
+Base 688710e. Ramo free-2.0.2-feed-guide. 4f12d86 avviso, 9d85531 upgrade, 1b3915d test salvataggi (51478077964). Sandbox PRO storica 61ce825 invariata.
+Staging locale, prodotti sintetici. URL verificato negli XML di Product Feed PRO, RexTheme, WP Feed Manager e ELEX Basic (semplici). WP All Export + Product Export Add-On, CSV verificato su MySQL 22af08c [run 51479844146](https://github.com/eservice-rg/clean-image-for-google-merchant-wc/actions/runs/51479844146). SQLite si fermava dopo l’anteprima. Non generalizzare il fallback dei singoli exporter. CTX Feed, Google for WooCommerce e Conversios rilevati soltanto.
+Controllare il gate finale e il run Publish approved FREE 2.0.2 prima di ogni ripresa. Verificare SVN, ZIP, listing e update senza ripubblicare. Restare al punto 1 fino a istruzioni.

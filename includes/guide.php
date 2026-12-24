@@ -4,7 +4,7 @@ $wcmai_chapters=array(
     'start'=>array(wcmai_t('Getting started','Da dove iniziare'), array(
         wcmai_t('Activate WooCommerce and this plugin. Open Clean Image → Dashboard to inspect the catalog.','Attiva WooCommerce e questo plugin. Apri Clean Image → Dashboard per controllare il catalogo.'),
         wcmai_t('Edit a product, select a dedicated image and save. For variable products, open the relevant variation and save the variation changes.','Modifica un prodotto, seleziona un’immagine dedicata e salva. Per i prodotti variabili apri la variazione interessata e salva le modifiche.'),
-        wcmai_t('Check whether your exporter can map _gm_image_url to image_link. Test a sample of the generated feed before submitting.','Associa il campo esistente _gm_image_url a image_link nello strumento feed. Controlla un campione del feed prima di inviarlo.'))),
+        wcmai_t('Check whether your exporter can map _gm_image_url to image_link. Test a sample of the generated feed before submitting.','Verifica se il tuo esportatore può associare _gm_image_url a image_link. Controlla un campione del feed prima di inviarlo.'))),
     'dashboard'=>array('Dashboard',array(
         wcmai_t('Results in catalog: matching products and variations for this search. Other cards count only editable records on the current page (25 per page), not the entire store.','Risultati nel catalogo: prodotti e variazioni corrispondenti alla ricerca. Le altre schede contano solo le voci modificabili della pagina corrente (25 per pagina), non tutto lo shop.'),
         wcmai_t('Dedicated: selected explicitly. Legacy: URL from a previous version or import. Fallback: WooCommerce product image. Missing: no usable URL.','Dedicate: selezionate esplicitamente. Preesistenti: URL da versioni precedenti o importazione. Fallback: immagine WooCommerce. Mancanti: nessun URL utilizzabile.'),
@@ -26,6 +26,14 @@ $wcmai_chapters=array(
         wcmai_t('Automatic: Italian when the site locale is Italian, English otherwise. Select Italiano or English to override the automatic choice; save to apply.','Automatica: italiano se la lingua del sito è italiana, inglese altrimenti. Seleziona Italiano o English per forzare la scelta e salva.'),
         wcmai_t('This changes the plugin interface only; product data, image assignments and feed URLs stay the same. Freemius and WordPress native screens may follow their own language.','Cambia solo l’interfaccia del plugin; dati, assegnazioni e URL restano uguali. Le schermate native di Freemius e WordPress possono seguire la propria lingua.'))),
 );
+if ( ! empty( $wcmai_feed_only ) ) {
+    echo '<ol>';
+    foreach ( $wcmai_chapters['feed'][1] as $wcmai_entry ) {
+        echo '<li>' . esc_html( $wcmai_entry ) . '</li>';
+    }
+    echo '</ol>';
+    return;
+}
 ?>
 <nav aria-label="<?php echo esc_attr(wcmai_t('Chapters','Capitoli')); ?>"><ul>
 <?php foreach($wcmai_chapters as $wcmai_id=>$wcmai_item): ?><li><a href="#<?php echo esc_attr($wcmai_id); ?>"><?php echo esc_html($wcmai_item[0]); ?></a></li><?php endforeach; ?>

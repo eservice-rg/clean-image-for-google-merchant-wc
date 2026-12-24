@@ -106,7 +106,7 @@ No. It changes the feed assignment to fallback and leaves the attachment intact.
 
 = Can I use my existing feed exporter? =
 
-Yes, if it supports custom fields or PHP functions. Use the mapping above and verify the feed.
+The guide illustrates Product Feed PRO, Product Feed Manager (RexTheme), WP Feed Manager, ELEX Google Shopping Basic (simple products) and WP All Export with the WooCommerce Product Export Add-On (CSV). Detection alone does not guarantee mapping support. Test empty values and variations before using a live feed.
 
 = Does it submit products to Google Merchant Center? =
 
@@ -169,6 +169,7 @@ Use the [official Pro checkout](https://checkout.freemius.com/plugin/22267/plan/
 5. PRO — Bulk image editor with channel selection and actions (demo).
 6. PRO — AI queue, source and draft previews (synthetic test images).
 7. PRO — Channel defaults and optional AI configuration; API key hidden.
+8. FREE — Feed reminder after saving a dedicated image, with the image_link field highlighted in Product Feed PRO.
 
 == Changelog ==
 
