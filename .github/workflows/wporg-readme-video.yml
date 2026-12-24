@@ -1,0 +1,49 @@
+name: Publish WordPress.org video readme only
+on:
+  push:
+    branches: [qa/wporg-readme-video-202]
+    paths: [.github/workflows/wporg-readme-video.yml]
+permissions:
+  contents: read
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and commit exactly two readmes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          command -v svn
+          URL=https://plugins.svn.wordpress.org/clean-image-for-google-merchant-wc
+          svn checkout --depth empty "$URL" svn-wc
+          svn update --set-depth files svn-wc/trunk
+          svn update --set-depth empty svn-wc/tags
+          svn update --set-depth files svn-wc/tags/2.0.2
+          grep -Fx 'Stable tag: 2.0.2' svn-wc/trunk/readme.txt
+          grep -Fx 'Stable tag: 2.0.2' svn-wc/tags/2.0.2/readme.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import difflib
+          current=Path('readme.txt').read_text()
+          addition='= FREE video tutorial =\n\nhttps://youtu.be/eFtYuqwIG3M\n\n'
+          assert current.count(addition)==1
+          assert 'Stable tag: 2.0.2' in current
+          for name in ['svn-wc/trunk/readme.txt','svn-wc/tags/2.0.2/readme.txt']:
+              p=Path(name)
+              old=p.read_text()
+              assert current.replace(addition,'',1)==old, 'Unexpected differences in '+name
+              print(''.join(difflib.unified_diff(old.splitlines(True),current.splitlines(True),fromfile=name,tofile=name)))
+              p.write_text(current)
+          PY
+          test "$(svn status svn-wc | grep -c '^M')" = 2
+          svn status svn-wc
+          printf '%s\n' "$SVN_PASSWORD" | svn commit svn-wc/trunk/readme.txt svn-wc/tags/2.0.2/readme.txt --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Add FREE video tutorial to readme"
+          svn cat "$URL/trunk/readme.txt" | cmp - readme.txt
+          svn cat "$URL/tags/2.0.2/readme.txt" | cmp - readme.txt
+          echo "Both SVN readmes match the reviewed GitHub readme."
