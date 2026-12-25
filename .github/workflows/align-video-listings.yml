@@ -1,0 +1,85 @@
+name: Align WordPress plugin tutorial placement
+on:
+  push:
+    branches: ['release/align-video-listings-20261225']
+    paths: ['.github/workflows/align-video-listings.yml']
+permissions:
+  contents: read
+jobs:
+  docs-only:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Subversion
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
+      - name: Prepare and verify exactly four readme files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for spec in clean-image-for-google-merchant-wc:2.0.2 eservice-webp-optimizer:2.0.0; do
+            slug="${spec%:*}"
+            version="${spec#*:}"
+            root="https://plugins.svn.wordpress.org/$slug"
+            wc="$RUNNER_TEMP/$slug"
+            svn checkout --depth empty "$root" "$wc"
+            svn update --set-depth files "$wc/trunk"
+            svn update --set-depth empty "$wc/tags"
+            svn update --set-depth files "$wc/tags/$version"
+          done
+          python3 - <<'PY'
+          import hashlib,os,pathlib
+          base=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for slug,version,old,new in [
+              ('clean-image-for-google-merchant-wc','2.0.2','b93f93538143d6e03ecb2d6f7b44f4d0e827b3f7d8f7e1238cb0f3f2f4c9f3aa','72b9bb90be2e39d88c816009d2834c120bebc2a3f44b8730dd02693ef7dfae28'),
+              ('eservice-webp-optimizer','2.0.0','ae161cffdb38d3f4cb23ced5ff3d78674e316658c1f2e2a81993e21b07dc1ca2','75712e87bd4078033b505d13f554810c0cf03c0a4ffdf3c13f616cc69cd3c154'),
+          ]:
+              for rel in ('trunk/readme.txt',f'tags/{version}/readme.txt'):
+                  path=base/slug/rel
+                  data=path.read_bytes()
+                  assert hashlib.sha256(data).hexdigest()==old, f'Unexpected SVN state {slug}/{rel}'
+                  assert f'Stable tag: {version}'.encode() in data
+                  if slug.startswith('clean'):
+                      block=b'= FREE video tutorial =\n\nhttps://youtu.be/eFtYuqwIG3M\n\n= PRO video tutorial =\n\nhttps://youtu.be/j7zImnld8FE\n\n'
+                      anchor=b'Keep your promotional storefront photos. Assign separate Google Merchant images with FREE, or prepare them with AI in PRO.\n\n'
+                  else:
+                      block=b'= Video tutorial =\n\nhttps://youtu.be/fg4cmXMcYLo\n\n'
+                      anchor=b'It does not replace original uploads or modify theme or other plugin files.\n\n'
+                  assert data.count(block)==1 and data.count(anchor)==1
+                  output=data.replace(block,b'').replace(anchor,anchor+block)
+                  assert hashlib.sha256(output).hexdigest()==new
+                  path.write_bytes(output)
+          PY
+          for spec in clean-image-for-google-merchant-wc:2.0.2 eservice-webp-optimizer:2.0.0; do
+            slug="${spec%:*}"
+            version="${spec#*:}"
+            (
+              cd "$RUNNER_TEMP/$slug"
+              test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' "tags/$version/readme.txt" trunk/readme.txt)"
+              test "$(svn status | wc -l)" -eq 2
+              svn diff
+            )
+          done
+      - name: Publish documentation only and verify public SVN
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          for spec in clean-image-for-google-merchant-wc:2.0.2 eservice-webp-optimizer:2.0.0; do
+            slug="${spec%:*}"
+            version="${spec#*:}"
+            wc="$RUNNER_TEMP/$slug"
+            root="https://plugins.svn.wordpress.org/$slug"
+            (
+              cd "$wc"
+              test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' "tags/$version/readme.txt" trunk/readme.txt)"
+              test "$(svn status | wc -l)" -eq 2
+              printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Align video tutorial placement (documentation only; version $version unchanged)" trunk/readme.txt "tags/$version/readme.txt"
+              svn cat "$root/trunk/readme.txt" | cmp - trunk/readme.txt
+              svn cat "$root/tags/$version/readme.txt" | cmp - "tags/$version/readme.txt"
+              echo "Verified $slug readme only; stable tag $version"
+            )
+          done
