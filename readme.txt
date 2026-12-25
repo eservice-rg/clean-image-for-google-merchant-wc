@@ -51,11 +51,11 @@ AI aims to preserve packaging, labels and product details; check results for err
 
 Download FREE today. Upgrade for AI and multi-channel management.
 
-**[Explore Clean Image Pro — view current pricing and license options](https://checkout.freemius.com/plugin/22267/plan/37252/)**
-
 = PRO video tutorial =
 
 https://youtu.be/j7zImnld8FE
+
+**[Explore Clean Image Pro — view current pricing and license options](https://checkout.freemius.com/plugin/22267/plan/37252/)**
 
 = How it works with your feed exporter =
 
