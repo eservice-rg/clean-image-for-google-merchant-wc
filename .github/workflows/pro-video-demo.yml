@@ -1,0 +1,322 @@
+name: Clean Image PRO real AI video demo (single request)
+on:
+  push:
+    branches: ['qa/pro-video-demo-20261225c']
+permissions:
+  contents: read
+jobs:
+  freemius-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    if: github.run_attempt == 1
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-test-only
+          MYSQL_DATABASE: wordpress
+          MYSQL_ROOT_HOST: "%"
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --protocol=tcp"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Provision disposable WordPress
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$RUNNER_TEMP/wp-cli.phar"
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/wordpress"
+          printf '#!/bin/sh\nexec php "%s/wp-cli.phar" --path="%s/wordpress" "$@"\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/wp"
+          chmod +x "$RUNNER_TEMP/bin/wp"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          wp core download
+          for i in $(seq 1 30); do if php -r 'mysqli_report(MYSQLI_REPORT_OFF);$db=@new mysqli("127.0.0.1","root","disposable-test-only","wordpress",3306);exit($db->connect_errno?1:0);'; then echo "MySQL TCP ready"; break; fi; sleep 2; done
+          wp config create --dbname=wordpress --dbuser=root --dbpass=disposable-test-only --dbhost=127.0.0.1:3306
+          wp core install --url=http://localhost:8888 --title='Freemius sandbox QA' --admin_user=qaadmin --admin_password='disposable-test-only' --admin_email=qa@example.test --skip-email
+          wp config set FS_METHOD direct
+          wp config set WP_DEBUG false --raw
+          wp plugin install woocommerce
+          wp plugin activate woocommerce || wp plugin is-active woocommerce
+          wp plugin is-active woocommerce
+          wp eval 'WC_Install::install();'
+          curl -fsSL --retry 3 https://downloads.wordpress.org/plugin/clean-image-for-google-merchant-wc.2.0.2.zip -o "$RUNNER_TEMP/free.zip"
+          wp plugin install "$RUNNER_TEMP/free.zip" --activate
+          wp plugin is-active clean-image-for-google-merchant-wc
+          test "$(wp plugin get clean-image-for-google-merchant-wc --skip-plugins --skip-themes --field=version)" = '2.0.2'
+          echo 'PASS: public FREE 2.0.2 activated.'
+      - name: Authenticate sandbox license and download via actual Freemius SDK
+        env:
+          QA_LICENSE: ${{ secrets.FREEMIUS_VIDEO_DEMO_LICENSE }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_LICENSE"
+          export QA_STATUS="$RUNNER_TEMP/qa-status.txt"
+          trap 'rm -f "$RUNNER_TEMP/qa-private.log" "$RUNNER_TEMP/qa-status.txt"' EXIT
+          cat > "$RUNNER_TEMP/qa-activate.php" <<'PHP'
+          <?php
+          function qa_status($s){file_put_contents(getenv('QA_STATUS'),$s.PHP_EOL,FILE_APPEND);}
+          try {
+            $fs=wmcaim_fs();
+            // Same SDK opt-in/activation path as the license form; no mocks, no secret logging.
+            $r=$fs->opt_in(false,false,false,getenv('QA_LICENSE'),false,false,false,false,array(),false);
+            if(is_object($r) && isset($r->error)){
+              $code=isset($r->error->code)?(string)$r->error->code:'unknown';
+              qa_status('FAIL: Freemius activation error code '.(preg_match('/^[a-z0-9_\-]{1,60}$/i',$code)?$code:'redacted'));
+              exit(2);
+            }
+            qa_status('Activation method completed; verifying server-issued license in a new WordPress request.');
+          } catch(Throwable $e){qa_status('FAIL: activation exception '.get_class($e));exit(2);}
+          PHP
+          cat > "$RUNNER_TEMP/qa-install.php" <<'PHP'
+          <?php
+          function qa_status($s){file_put_contents(getenv('QA_STATUS'),$s.PHP_EOL,FILE_APPEND);}
+          try {
+            require_once ABSPATH.'wp-admin/includes/admin.php';
+            $fs=wmcaim_fs();
+            if(!$fs->is_registered() || !$fs->can_use_premium_code()) {qa_status('FAIL: registered='.(int)$fs->is_registered().' premium entitlement='.(int)$fs->can_use_premium_code());exit(3);}
+            qa_status('PASS: QA license accepted by Freemius; premium entitlement is valid.');
+            if(!class_exists('FS_Plugin_Updater')) require_once WP_PLUGIN_DIR.'/clean-image-for-google-merchant-wc/vendor/freemius/includes/class-fs-plugin-updater.php';
+            $u=FS_Plugin_Updater::instance($fs);
+            $m=new ReflectionMethod($u,'get_latest_download_details');$m->setAccessible(true);
+            $v=$m->invoke($u,22267,false,false);
+            if(!is_object($v)||empty($v->url)){qa_status('FAIL: no authenticated premium download available');exit(4);}
+            qa_status('PASS: authenticated Freemius premium download was returned.');
+            $r=$u->install_and_activate_plugin(22267);
+            if(is_array($r)&&isset($r['code'])){ $c=(string)$r['code']; qa_status('FAIL: SDK installer code '.(preg_match('/^[a-z0-9_\-]{1,60}$/i',$c)?$c:'redacted'));exit(5); }
+            qa_status('SDK install-and-activate call completed.');
+          } catch(Throwable $e){qa_status('FAIL: installation exception '.get_class($e));exit(6);}
+          PHP
+          # Do not publish raw SDK logs, download URLs, credentials, or database snapshots.
+          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-activate.php" > "$RUNNER_TEMP/qa-private.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null || true; echo 'Activation failed (private details withheld).'; exit 1; fi
+          if ! wp --context=admin --user=qaadmin eval-file "$RUNNER_TEMP/qa-install.php" > "$RUNNER_TEMP/qa-private.log" 2>&1; then cat "$QA_STATUS" 2>/dev/null || true; echo 'Authenticated installation failed (private details withheld).'; exit 1; fi
+          cat "$QA_STATUS"
+      - name: Verify exact released PRO before any paid request
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, hashlib
+          root=Path(os.environ['RUNNER_TEMP'])/'wordpress/wp-content/plugins/wc-multi-channel-ai-image-manager-premium'
+          files=sorted((p for p in root.rglob('*') if p.is_file()), key=lambda p:p.as_posix())
+          digest=hashlib.sha256(b''.join(p.relative_to(root).as_posix().encode()+b'\0'+hashlib.sha256(p.read_bytes()).digest() for p in files)).hexdigest()
+          assert len(files)==225 and digest=='98ef69ccdc206c39ac1ac7e169e4926a5d52f1c52f4bec0c75c7a511e25db349'
+          print('PASS: exact released PRO 2.0.1 files')
+          PY
+          wp plugin is-active wc-multi-channel-ai-image-manager-premium
+          python -m pip install --quiet playwright pillow
+          python -m playwright install chromium
+      - name: Record actual PRO AI process on one synthetic product
+        env:
+          OPENAI_VIDEO_DEMO_KEY: ${{ secrets.OPENAI_VIDEO_DEMO_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$OPENAI_VIDEO_DEMO_KEY"
+          cat > "$RUNNER_TEMP/demo-record.py" <<'PY'
+          import os, time, subprocess, json, pathlib, hashlib, traceback
+          from PIL import Image, ImageDraw, ImageFont
+          from playwright.sync_api import sync_playwright
+          T=pathlib.Path(os.environ["RUNNER_TEMP"]); root=T/"wordpress"; out=T/"demo-export"; out.mkdir(exist_ok=True)
+          original=T/"bottle-demo.png"; mask=T/"bottle-mask.png"
+          # Purpose-built, synthetic product fixture; no real customer assets.
+          im=Image.new("RGB",(800,800),"#d8c6b6"); d=ImageDraw.Draw(im)
+          d.rectangle((0,580,800,800),fill="#bba797")
+          d.ellipse((230,658,592,729),fill="#998675")
+          m=Image.new("L",im.size,0); md=ImageDraw.Draw(m)
+          for target,col in [(d,"#254f56"),(md,255)]:
+              target.rounded_rectangle((318,85,482,226),16,fill=col)
+              target.rounded_rectangle((253,181,547,688),78,fill=col)
+          d.rounded_rectangle((270,198,298,655),14,fill="#437b80")
+          d.rounded_rectangle((298,339,502,515),14,fill="#f3eee1")
+          f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",40)
+          d.text((400,405),"DEMO",font=f,fill="#254f56",anchor="mm")
+          d.text((400,466),"750 ML",font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",25),fill="#254f56",anchor="mm")
+          d.rounded_rectangle((550,72,772,165),16,fill="#c83232")
+          d.text((661,119),"SALE",font=f,fill="white",anchor="mm")
+          im.save(original);m.save(mask);im.save(out/"source.png")
+          def wp(*args):
+              p=subprocess.run(["wp",*args],capture_output=True,text=True,timeout=170)
+              if p.returncode: raise RuntimeError("WordPress command failed (private details withheld)")
+              return p.stdout.strip()
+          def php(code): return wp("--user=qaadmin","eval",code)
+          def status():
+              return json.loads(php('$q=get_posts(["post_type"=>WCMAI_AI::JOB,"post_status"=>"private","numberposts"=>-1]); $a=[]; foreach($q as $j){$d=WCMAI_AI::data($j->ID); $a[]=["id"=>$j->ID,"state"=>$d["state"],"error"=>$d["error"]??"","result"=>(int)($d["result"]??0),"source"=>(int)($d["source_id"]??0),"provenance"=>empty($d["result"])?"":WCMAI_AI::provenance($d["result"])];} echo json_encode($a);'))
+          def log(s): print(s,flush=True)
+          def write_receipt(data): (out/"receipt.json").write_text(json.dumps(data,indent=2))
+          # Guard exact one call. WP Cron is intentionally controlled in the disposable test environment.
+          wp("config","set","DISABLE_WP_CRON","true","--raw")
+          mu=root/"wp-content/mu-plugins"; mu.mkdir(exist_ok=True)
+          (mu/"demo-one-call.php").write_text("""<?php
+          add_filter('pre_http_request',function($pre,$args,$url){
+           if($url==='https://api.openai.com/v1/images/edits'){
+            if(!add_option('wcmai_video_request_started',1,'','no'))return new WP_Error('video_demo_limit','Single request already attempted');
+           }
+           return $pre;
+          },1,3);
+          add_action('http_api_debug',function($response,$context,$class,$args,$url){
+           if($url!=='https://api.openai.com/v1/images/edits'||$context!=='response')return;
+           $j=is_wp_error($response)?[]:json_decode(wp_remote_retrieve_body($response),true);
+           update_option('wcmai_video_receipt',['code'=>is_wp_error($response)?'network':wp_remote_retrieve_response_code($response),'usage'=>$j['usage']??null],false);
+          },10,5);
+          """)
+          # Key exists only in temporary test DB, never in the browser's visible password input.
+          assert os.environ.get("OPENAI_VIDEO_DEMO_KEY")
+          php('if(!wcmai_premium_allowed()||!class_exists("WCMAI_AI")){exit(2);} if(!in_array("gpt-image-2.6-flare",WCMAI_AI::MODELS,true)){exit(3);} update_option("wcmai_openai_api_key",getenv("OPENAI_VIDEO_DEMO_KEY"),false);update_option("wcmai_openai_model","gpt-image-2.6-flare",false);update_option("wcmai_ui_language","en"); update_option("wcmai_ai_consent",false);update_option("blogname","Clean Image Demo Store");update_option("woocommerce_onboarding_profile",["completed"=>true]);delete_transient("_wc_activation_redirect");')
+          # Non-billable availability check using credential; no response body logged.
+          import urllib.request
+          req=urllib.request.Request("https://api.openai.com/v1/models/gpt-image-2.6-flare",headers={"Authorization":"Bearer "+os.environ["OPENAI_VIDEO_DEMO_KEY"]})
+          try:
+              with urllib.request.urlopen(req,timeout=20) as r: assert r.status==200
+          except Exception as e: raise RuntimeError("AI model availability check failed; no paid call attempted") from None
+          log("PASS: model available; no paid request yet.")
+          aid=wp("media","import",str(original),"--title=Demo bottle with promotional badge","--porcelain").splitlines()[-1]; assert aid.isdigit()
+          pid=php('$p=new WC_Product_Simple();$p->set_name("Demo Bottle – 750 ml");$p->set_regular_price("29");$p->set_status("publish");$p->set_image_id('+aid+');echo $p->save();'); assert pid.isdigit()
+          server=subprocess.Popen(["wp","server","--host=127.0.0.1","--port=8888"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          base="http://localhost:8888"; job=None; state={}; rec=None; process=None
+          try:
+              for retry in range(40):
+                  try: urllib.request.urlopen(base+"/wp-login.php",timeout=1); break
+                  except Exception: time.sleep(1)
+              else: raise RuntimeError("Local WordPress unreachable")
+              with sync_playwright() as pw:
+                  browser=pw.chromium.launch(headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  # Authorised test-only configuration and queue creation through the actual plugin.
+                  php('update_option("wcmai_ai_consent",true,false);')
+                  jtext=php(f'$r=WCMAI_AI::enqueue({pid},"gm"); if(is_wp_error($r)){{echo "ERROR";exit(2);}} echo $r;')
+                  assert jtext.splitlines()[-1].isdigit(); job=int(jtext.splitlines()[-1])
+                  jobs=status(); assert len(jobs)==1 and jobs[0]["state"]=="queued" and jobs[0]["id"]==job
+                  cookie_json=php('$u=get_user_by("login","qaadmin");$e=time()+3600;$t=WP_Session_Tokens::get_instance($u->ID)->create($e); echo json_encode([[ "name"=>AUTH_COOKIE,"value"=>wp_generate_auth_cookie($u->ID,$e,"auth",$t),"url"=>"http://localhost:8888","httpOnly"=>true,"secure"=>false],[ "name"=>LOGGED_IN_COOKIE,"value"=>wp_generate_auth_cookie($u->ID,$e,"logged_in",$t),"url"=>"http://localhost:8888","httpOnly"=>true,"secure"=>false]]);')
+                  cookies=json.loads(cookie_json.splitlines()[-1])
+                  ctx=browser.new_context(viewport={"width":1920,"height":1080},device_scale_factor=1,record_video_dir=str(out),record_video_size={"width":1920,"height":1080})
+                  ctx.add_cookies(cookies);del cookies,cookie_json
+                  # Recording isolated local UI only, no external browser resources needed; the server's SDK is untouched.
+                  def filter_route(route):
+                      url=route.request.url
+                      if url.startswith(base+"/") or url.startswith("data:") or url.startswith("blob:"): route.continue_()
+                      else: route.abort()
+                  ctx.route("**/*",filter_route)
+                  p=ctx.new_page(); rec=p.video; p.set_default_timeout(60000)
+                  def pause(ms=2000): p.wait_for_timeout(ms)
+                  def visit(page):
+                      p.goto(base+"/wp-admin/admin.php?page="+page,wait_until="commit",timeout=60000)
+                      p.locator("h1").first.wait_for(timeout=60000);pause(1000)
+                  visit("wcmai-ai-jobs")
+                  assert p.get_by_role("heading",name="AI queue and review").count()==1
+                  assert p.get_by_text("Queued",exact=True).count()==1
+                  p.screenshot(path=str(out/"queue.png"));pause(2200)
+                  log("PASS: real queue visible, one actual plugin job; starting one paid edit.")
+                  process=subprocess.Popen(["wp","--user=qaadmin","eval",f"WCMAI_AI::process({job});"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                  # Actual provider processing runs only once, without resubmitting.
+                  state={}
+                  for n in range(45):
+                      state=status()[0]
+                      if state["state"] in ("review","failed"): break
+                      if n==0 and state["state"]=="running":
+                          visit("wcmai-ai-jobs");pause(1700)
+                      time.sleep(3)
+                  # Persist the real result and call receipt before attempting further recording.
+                  if process: process.wait(timeout=15)
+                  state=status()[0]
+                  if state.get("result"):
+                      import shutil
+                      rp=php('echo get_attached_file('+str(int(state["result"]))+');')
+                      if pathlib.Path(rp).is_file(): shutil.copyfile(rp,out/"actual-result.png")
+                  receipt=php('echo json_encode(["started"=>(int)get_option("wcmai_video_request_started",0),"provider"=>get_option("wcmai_video_receipt",null)]);')
+                  state.update(json.loads(receipt));write_receipt(state)
+                  visit("wcmai-ai-jobs");pause(2200)
+                  if state.get("state")=="review":
+                      result_id=int(state["result"]); src_id=int(state["source"])
+                      path=php(f'echo get_attached_file({result_id});')
+                      result=Image.open(path).convert("RGBA"); result.save(out/"result-preview.png")
+                      # Preserve actual returned PNG bytes and embedded provenance exactly (not resaved).
+                      import shutil
+                      shutil.copyfile(path,out/"actual-result.png")
+                      alpha=result.getchannel("A"); hist=alpha.histogram(); clear=sum(hist[:16])/float(result.width*result.height); opaque=sum(hist[240:])/float(result.width*result.height)
+                      # Objective sanity checks, no claim of perfect fidelity. User may inspect the original result.
+                      # Only demonstrate live approval if transparency, product color and provenance checks pass.
+                      pixels=result.resize((256,256)).getdata()
+                      teal=sum(1 for r,g,b,a in pixels if a>240 and b>r+15 and g>r+12 and 30<r<125)
+                      quality_ok=(.25<clear<.85 and .08<opaque<.60 and teal>2500 and state.get("provenance") in ("c2pa","iptc_xmp"))
+                      log("PASS: real result received; transparency and provenance evaluated.")
+                      # Record readable browser zoom rather than inventing UI.
+                      p.locator('table.widefat').scroll_into_view_if_needed();pause(3500)
+                      p.screenshot(path=str(out/"review.png"))
+                      # Approval on a synthetic fixture only, after genuine result and validation.
+                      if quality_ok:
+                          p.locator('input[name="verified"]').check();pause(1400);p.get_by_role("button",name="Approve and assign").click(no_wait_after=True);p.locator('h1').first.wait_for(timeout=60000);pause(3000);state=status()[0]
+                          assert state["state"]=="approved"
+                          # Confirm storefront thumb unchanged and GM assignment points to AI result.
+                          check=php(f'$p=wc_get_product({pid});$img=WCMAI_Premium_Images::resolve({pid},"gm"); echo json_encode(["store_unchanged"=>(int)$p->get_image_id()==={src_id},"gm_url_matches"=>$img["url"]===wp_get_attachment_url({result_id})]);')
+                          state.update(json.loads(check));assert state["store_unchanged"] and state["gm_url_matches"]
+                          visit("wcmai-bulk-editor");pause(3000)
+                      else: log("Review retained; result did not pass all automatic checks. No approval or retry.")
+                      state["transparent_fraction"]=round(clear,3);state["opaque_fraction"]=round(opaque,3);state["teal_pixels"]=teal
+                  else: log("Provider response did not result in review. No retry.")
+                  ctx.close();browser.close()
+              if process: process.wait(timeout=10)
+              r=php('echo json_encode(["started"=>(int)get_option("wcmai_video_request_started",0),"provider"=>get_option("wcmai_video_receipt",null)]);')
+              state.update(json.loads(r));write_receipt(state)
+              assert state.get("started")==1
+              log("Demo finished: "+state.get("state","unknown"))
+          finally:
+              if process and process.poll() is None: process.terminate()
+              server.terminate()
+              try: php('delete_option("wcmai_openai_api_key");update_option("wcmai_ai_consent",false);')
+              except Exception: pass
+          PY
+          python "$RUNNER_TEMP/demo-record.py"
+      - name: Encrypt only video and non-sensitive demo evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/demo-export" || exit 0
+          cat > "$RUNNER_TEMP/demo-public.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEPzCCAqegAwIBAgIURJZfWHy+G5IEp1iEI6LHsKa6DggwDQYJKoZIhvcNAQEL
+          BQAwLzEtMCsGA1UEAwwkQ2xlYW4gSW1hZ2UgdGVtcG9yYXJ5IHZpZGVvIGRlbGl2
+          ZXJ5MB4XDTI2MTIyNTE2Mzc1NFoXDTI2MTIyODE2Mzc1NFowLzEtMCsGA1UEAwwk
+          Q2xlYW4gSW1hZ2UgdGVtcG9yYXJ5IHZpZGVvIGRlbGl2ZXJ5MIIBojANBgkqhkiG
+          9w0BAQEFAAOCAY8AMIIBigKCAYEAngp9vz9wYlP4AcwC6SyuGQg+yolPG5Vs2rR9
+          wXdakGKDfdbZylSmJf7YGwfOxFztEOwbelgAUkVncC/ZU4q+Enl7ty/WFSWhFtw3
+          ZkMmr6eGNBrwVKcKdrX+lvaN36zLJo8BX7erdImbD7wfVnp/PMM0WNLKaq5REMJh
+          Y4Re9xPtAtsSuE3Rf4hJ5+uXsBOPavnNh7OW9NQbDjVo13ERnjzu8xxVyHq+xyW9
+          oylfLbzhuF4kaACYh7Za09tECMAqBOWbr7YTegRol9o+JWB8qNwgDLSEG/kEn0x0
+          d1D5V5yzmlfnijAT3T211aOwbHIn33oqjmtNTkjeSnHlctg9wwKWTZUNT/L57Tvx
+          Yo/+RKhPDT0zbR8vO2tKpHFP5kwRXgISuhwgEhP6xB8EQMrobG+CxaXkfyDMsFcd
+          6KRRVRciXkKxGJnjpGJB9pPeLtxBrZUtOfbWc62A0tMM/ajrJQxsaJGIfDBzQJuI
+          EOyV9OV7myBGVSPmzkmgfZcBCQN3AgMBAAGjUzBRMB0GA1UdDgQWBBQrBvcjTcdH
+          wIyxh4Im4Cv7zvfqAzAfBgNVHSMEGDAWgBQrBvcjTcdHwIyxh4Im4Cv7zvfqAzAP
+          BgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAPLAFGP4fnqoglH8rp
+          Gq6YJIgZhgSgg6h5CAmoEFXw50hbaJzGkUvnxnsy6PhSkeXwQmPHaZhdnGQplzRA
+          bptMgLnZYLbJ+JbHJHLolU8fxS7k3P0soLtV7I9bH1PHeqy4RoWlULC733VScI1B
+          jT1UbXQBIi6S+smf9Z4GvPPRc0OuxJJOAxXcA/7LLa7ob1DKvuBmnbp8bADP8rYH
+          XzE64/qcbpsh7oQ8R3eoUL+me2RpxzInaS+rFu38HXtGkfUoSAnljRULUQtdvhH0
+          +b9rMZIeXQ5LDt5h2GheqWxTW93/i7rZgU3posbfQzoR52POIesQV1h8AQY6b4tk
+          tOBnxKd0z57ZaIT92jtpOFYq493VNoadqzEOAi28Dcc+MHqFMQlv+7oMMOYiV0uF
+          eCPFvhQEedcPb7UTXyIpz1FfHagWwPavRbe6zTa4BjWRboclmUBV6r6xxJxewt85
+          fYcp+t7C3ods8Yv8u8bjYZQIduJ11NpY7SbbRiSdMHI8gr4=
+          -----END CERTIFICATE-----
+          PEM
+          cd "$RUNNER_TEMP/demo-export"
+          # Nothing from the WordPress installation, database, logs, or keys is included.
+          python - <<'PY'
+          from pathlib import Path
+          import os, zipfile
+          allowed={'source.png','receipt.json','actual-result.png','result-preview.png','review.png','queue.png'}
+          files=[p for p in Path('.').iterdir() if p.is_file() and (p.name in allowed or p.suffix=='.webm')]
+          assert files, 'No demo files produced'
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],'demo-only.zip'),'w',zipfile.ZIP_DEFLATED) as z:
+              for p in files: z.write(p,p.name)
+          PY
+          openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/demo-only.zip" -outform DER -out "$RUNNER_TEMP/clean-image-demo.enc" "$RUNNER_TEMP/demo-public.pem"
+          rm -f "$RUNNER_TEMP/demo-only.zip"
+      - name: Save encrypted recording privately for author review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-image-demo-encrypted
+          path: ${{ runner.temp }}/clean-image-demo.enc
+          if-no-files-found: ignore
+          retention-days: 1
