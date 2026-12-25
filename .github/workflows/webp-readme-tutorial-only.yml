@@ -9,13 +9,13 @@ jobs:
     if: github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
-      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
     steps:
       - name: Install Subversion client
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
       - name: Update only WebP readme on SVN
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -24,11 +24,8 @@ jobs:
           config=$(mktemp -d)
           work=$(mktemp -d)
           trap 'rm -rf "$config" "$work"' EXIT
-          svn checkout --depth immediates --non-interactive --config-dir "$config" "$root" "$work/repo" >/dev/null
+          svn checkout --non-interactive --config-dir "$config" "$root" "$work/repo" >/dev/null
           cd "$work/repo"
-          svn update --depth files --non-interactive --config-dir "$config" trunk >/dev/null
-          svn update --depth immediates --non-interactive --config-dir "$config" tags >/dev/null
-          svn update --depth files --non-interactive --config-dir "$config" tags/2.0.0 >/dev/null
           python3 - <<'PY'
           import hashlib,pathlib
           files=[pathlib.Path('trunk/readme.txt'),pathlib.Path('tags/2.0.0/readme.txt')]
