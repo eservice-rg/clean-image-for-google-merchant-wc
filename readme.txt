@@ -16,6 +16,10 @@ Manage separate Google Merchant product feed images without modifying WooCommerc
 
 https://youtu.be/eFtYuqwIG3M
 
+= PRO video tutorial =
+
+https://youtu.be/j7zImnld8FE
+
 **One catalog. The right image for every sales channel.**
 
 Keep your promotional storefront photos. Assign separate Google Merchant images with FREE, or prepare them with AI in PRO.
