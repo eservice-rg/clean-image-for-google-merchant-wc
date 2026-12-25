@@ -1,0 +1,80 @@
+name: Publish approved e-Service WebP Optimizer 2.0.0
+on:
+  push:
+    branches:
+      - release/webp-wporg-2.0.0
+    paths:
+      - .github/workflows/publish-webp-2.0.0.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wporg-eservice-webp-optimizer-2.0.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/release/webp-wporg-2.0.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Acquire and verify the approved release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --max-time 120 'https://raw.githubusercontent.com/eservice-rg/eservice-webp-optimizer/a45e9e5309c66d0acfe45b79a87f847601cf5a78/webp-publish-2.0.0.zip' -o "$RUNNER_TEMP/webp-publish.zip"
+          echo "a187234d97ca1380040f35d23bc854b6c44840e5cf641f1e054a390ea1724b69  $RUNNER_TEMP/webp-publish.zip" | sha256sum --check
+          unzip -tq "$RUNNER_TEMP/webp-publish.zip"
+          mkdir "$RUNNER_TEMP/webp-staged"
+          unzip -q "$RUNNER_TEMP/webp-publish.zip" -d "$RUNNER_TEMP/webp-staged"
+          test "$(find "$RUNNER_TEMP/webp-staged/trunk" -type f | wc -l)" -eq 66
+          test "$(find "$RUNNER_TEMP/webp-staged/assets" -type f | wc -l)" -eq 26
+          grep -Fx 'Stable tag: 2.0.0' "$RUNNER_TEMP/webp-staged/trunk/readme.txt"
+          grep -Fx '== Screenshots ==' "$RUNNER_TEMP/webp-staged/trunk/readme.txt"
+          grep -Fx '== Frequently Asked Questions ==' "$RUNNER_TEMP/webp-staged/trunk/readme.txt"
+          if ! command -v svn >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends subversion
+          fi
+      - name: Prepare pristine WordPress.org first release
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          svn checkout --non-interactive --no-auth-cache https://plugins.svn.wordpress.org/eservice-webp-optimizer/ "$RUNNER_TEMP/webp-svn"
+          cd "$RUNNER_TEMP/webp-svn"
+          test -d trunk && test -d tags && test -d assets
+          if [ -n "$(find trunk tags assets -mindepth 1 -print -quit)" ]; then
+            echo "Refusing to overwrite an existing SVN release or assets"
+            exit 1
+          fi
+          cp -a "$RUNNER_TEMP/webp-staged/trunk/." trunk/
+          cp -a "$RUNNER_TEMP/webp-staged/assets/." assets/
+          svn add --force --no-ignore trunk assets
+          svn propset svn:mime-type image/png assets/*.png
+          svn copy trunk tags/2.0.0
+          diff -qr "$RUNNER_TEMP/webp-staged/trunk" trunk
+          diff -qr "$RUNNER_TEMP/webp-staged/trunk" tags/2.0.0
+          diff -qr "$RUNNER_TEMP/webp-staged/assets" assets
+          test "$(find tags/2.0.0 -type f | wc -l)" -eq 66
+          svn status
+      - name: Commit only approved WebP files to its own WordPress.org SVN
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_PASSWORD"
+          test "$SVN_USERNAME" = merchantpure
+          cd "$RUNNER_TEMP/webp-svn"
+          svn info --show-item url | grep -Fx 'https://plugins.svn.wordpress.org/eservice-webp-optimizer'
+          printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Initial approved release 2.0.0 with public listing assets"
+      - name: Verify published SVN tag and readme
+        shell: bash
+        run: |
+          set -euo pipefail
+          svn export --non-interactive --no-auth-cache https://plugins.svn.wordpress.org/eservice-webp-optimizer/tags/2.0.0 "$RUNNER_TEMP/webp-remote-tag"
+          svn export --non-interactive --no-auth-cache https://plugins.svn.wordpress.org/eservice-webp-optimizer/assets "$RUNNER_TEMP/webp-remote-assets"
+          diff -qr "$RUNNER_TEMP/webp-staged/trunk" "$RUNNER_TEMP/webp-remote-tag"
+          diff -qr "$RUNNER_TEMP/webp-staged/assets" "$RUNNER_TEMP/webp-remote-assets"
+          svn info --non-interactive https://plugins.svn.wordpress.org/eservice-webp-optimizer/tags/2.0.0
