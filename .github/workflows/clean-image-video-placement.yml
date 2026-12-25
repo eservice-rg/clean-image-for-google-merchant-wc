@@ -1,0 +1,54 @@
+name: Place Clean Image videos as requested
+on:
+  push:
+    branches: ['release/clean-image-video-placement-20261225']
+    paths: ['.github/workflows/clean-image-video-placement.yml']
+permissions:
+  contents: read
+jobs:
+  docs-only:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SVN client
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
+      - name: Verify and publish only the two readme files
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          root=https://plugins.svn.wordpress.org/clean-image-for-google-merchant-wc
+          svn checkout --depth empty "$root" svn-wc
+          svn update --set-depth files svn-wc/trunk
+          svn update --set-depth empty svn-wc/tags
+          svn update --set-depth files svn-wc/tags/2.0.2
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          expected=Path('readme.txt').read_bytes()
+          f=b'= FREE video tutorial =\n\nhttps://youtu.be/eFtYuqwIG3M\n\n'
+          p=b'= PRO video tutorial =\n\nhttps://youtu.be/j7zImnld8FE\n\n'
+          a=b'AI aims to preserve packaging, labels and product details; check results for errors. AI is optional. Your own OpenAI API key is required; API credits and usage costs are billed separately to you, not included in PRO.\n\n'
+          b='**[Explore Clean Image Pro — view current pricing and license options](https://checkout.freemius.com/plugin/22267/plan/37252/)**\n\n'.encode()
+          for name in ['svn-wc/trunk/readme.txt','svn-wc/tags/2.0.2/readme.txt']:
+              path=Path(name)
+              old=path.read_bytes()
+              assert hashlib.sha256(old).hexdigest()=='72b9bb90be2e39d88c816009d2834c120bebc2a3f44b8730dd02693ef7dfae28'
+              assert all(old.count(x)==1 for x in [f,p,a,b])
+              result=old.replace(f,b'').replace(p,b'').replace(a,a+f).replace(b,b+p)
+              assert result==expected and b'Stable tag: 2.0.2' in result
+              path.write_bytes(result)
+          PY
+          cd svn-wc
+          test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' tags/2.0.2/readme.txt trunk/readme.txt)"
+          test "$(svn status | wc -l)" -eq 2
+          svn diff
+          printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Reposition FREE and PRO videos (readme only, 2.0.2 unchanged)" trunk/readme.txt tags/2.0.2/readme.txt
+          svn cat "$root/trunk/readme.txt" | cmp - ../readme.txt
+          svn cat "$root/tags/2.0.2/readme.txt" | cmp - ../readme.txt
+          echo "Both public SVN readmes match the requested layout."
