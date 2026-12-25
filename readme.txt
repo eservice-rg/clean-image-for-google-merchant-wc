@@ -16,14 +16,6 @@ Manage separate Google Merchant product feed images without modifying WooCommerc
 
 Keep your promotional storefront photos. Assign separate Google Merchant images with FREE, or prepare them with AI in PRO.
 
-= FREE video tutorial =
-
-https://youtu.be/eFtYuqwIG3M
-
-= PRO video tutorial =
-
-https://youtu.be/j7zImnld8FE
-
 = FREE — control your Google Merchant images =
 
 * Choose Media Library images for products and variations without changing your storefront.
@@ -45,6 +37,10 @@ https://youtu.be/j7zImnld8FE
 
 AI aims to preserve packaging, labels and product details; check results for errors. AI is optional. Your own OpenAI API key is required; API credits and usage costs are billed separately to you, not included in PRO.
 
+= FREE video tutorial =
+
+https://youtu.be/eFtYuqwIG3M
+
 = More reasons to upgrade to PRO =
 
 * **Four channels:** Google Merchant, Facebook / Meta, Pinterest and TikTok Shop, with independent product and variation images.
@@ -56,6 +52,10 @@ AI aims to preserve packaging, labels and product details; check results for err
 Download FREE today. Upgrade for AI and multi-channel management.
 
 **[Explore Clean Image Pro — view current pricing and license options](https://checkout.freemius.com/plugin/22267/plan/37252/)**
+
+= PRO video tutorial =
+
+https://youtu.be/j7zImnld8FE
 
 = How it works with your feed exporter =
 
