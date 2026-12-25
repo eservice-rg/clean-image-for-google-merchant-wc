@@ -1,0 +1,51 @@
+name: Place WebP tutorial after OCR workflow explanation
+on:
+  push:
+    branches: ['release/webp-video-placement-final-20261225']
+    paths: ['.github/workflows/webp-video-placement-final.yml']
+permissions:
+  contents: read
+jobs:
+  docs-only:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install SVN client
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
+      - name: Verify and publish only the two WebP readme files
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          root=https://plugins.svn.wordpress.org/eservice-webp-optimizer
+          svn checkout --depth empty "$root" svn-wc
+          svn update --set-depth files svn-wc/trunk
+          svn update --set-depth empty svn-wc/tags
+          svn update --set-depth files svn-wc/tags/2.0.0
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          v=b'= Video tutorial =\n\nhttps://youtu.be/fg4cmXMcYLo\n\n'
+          a=b"The plugin is free and does not rely on a paid OCR service. Conversion and discovery generally use WP-Cron; OCR uses the administrator's browser, so the bulk processing page must remain open during the OCR phase.\n\n"
+          for name in ['svn-wc/trunk/readme.txt','svn-wc/tags/2.0.0/readme.txt']:
+              path=Path(name)
+              old=path.read_bytes()
+              assert hashlib.sha256(old).hexdigest()=='75712e87bd4078033b505d13f554810c0cf03c0a4ffdf3c13f616cc69cd3c154'
+              assert old.count(a)==1 and old.count(v)==1
+              result=old.replace(v,b'').replace(a,a+v)
+              assert hashlib.sha256(result).hexdigest()=='ae161cffdb38d3f4cb23ced5ff3d78674e316658c1f2e2a81993e21b07dc1ca2'
+              assert b'Stable tag: 2.0.0' in result
+              path.write_bytes(result)
+          PY
+          cd svn-wc
+          test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' tags/2.0.0/readme.txt trunk/readme.txt)"
+          test "$(svn status | wc -l)" -eq 2
+          svn diff
+          printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Position WebP tutorial after OCR workflow explanation (readme only)" trunk/readme.txt tags/2.0.0/readme.txt
+          svn cat "$root/trunk/readme.txt" | cmp - trunk/readme.txt
+          svn cat "$root/tags/2.0.0/readme.txt" | cmp - tags/2.0.0/readme.txt
+          echo "Both public WebP readmes verified; only tutorial placement changed."
