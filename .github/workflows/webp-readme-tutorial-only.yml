@@ -1,0 +1,52 @@
+name: WebP listing only - add video tutorial
+on:
+  push:
+    branches: ['release/webp-readme-video-20261225']
+permissions:
+  contents: read
+jobs:
+  publish-readme:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+    steps:
+      - name: Update only WebP readme on SVN
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          root=https://plugins.svn.wordpress.org/eservice-webp-optimizer
+          config=$(mktemp -d)
+          work=$(mktemp -d)
+          trap 'rm -rf "$config" "$work"' EXIT
+          svn checkout --depth immediates --non-interactive --config-dir "$config" "$root" "$work/repo" >/dev/null
+          cd "$work/repo"
+          svn update --depth files --non-interactive --config-dir "$config" trunk >/dev/null
+          svn update --depth immediates --non-interactive --config-dir "$config" tags >/dev/null
+          svn update --depth files --non-interactive --config-dir "$config" tags/2.0.0 >/dev/null
+          python3 - <<'PY'
+          import hashlib,pathlib
+          files=[pathlib.Path('trunk/readme.txt'),pathlib.Path('tags/2.0.0/readme.txt')]
+          old='64c08e1386c098fb7a5319ada177347916e542aefc2806de31bd63954117b3b3'
+          new='ae161cffdb38d3f4cb23ced5ff3d78674e316658c1f2e2a81993e21b07dc1ca2'
+          for path in files:
+              data=path.read_bytes()
+              assert hashlib.sha256(data).hexdigest()==old, f'Unexpected current readme: {path}'
+              assert data.count(b'== Installation ==')==1 and b'fg4cmXMcYLo' not in data
+              assert b'Stable tag: 2.0.0' in data
+              result=data.replace(b'== Installation ==',b'= Video tutorial =\n\nhttps://youtu.be/fg4cmXMcYLo\n\n== Installation ==')
+              assert hashlib.sha256(result).hexdigest()==new
+              path.write_bytes(result)
+          PY
+          test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' tags/2.0.0/readme.txt trunk/readme.txt)"
+          test "$(svn status | wc -l)" -eq 2
+          svn diff -- trunk/readme.txt tags/2.0.0/readme.txt
+          svn commit --non-interactive --no-auth-cache --config-dir "$config" --username "$SVN_USERNAME" --password "$SVN_PASSWORD" -m 'Add WebP Optimizer video tutorial (documentation only; version remains 2.0.0)' trunk/readme.txt tags/2.0.0/readme.txt
+          for path in trunk/readme.txt tags/2.0.0/readme.txt; do
+            svn cat --non-interactive --config-dir "$config" "$root/$path" > "$work/verified.txt"
+            test "$(sha256sum "$work/verified.txt" | cut -d' ' -f1)" = ae161cffdb38d3f4cb23ced5ff3d78674e316658c1f2e2a81993e21b07dc1ca2
+          done
+          echo 'Verified both public readmes; no code or version change.'
