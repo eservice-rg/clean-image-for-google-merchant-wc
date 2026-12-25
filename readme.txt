@@ -25,6 +25,10 @@ Keep your promotional storefront photos. Assign separate Google Merchant images 
 * English and Italian interface and illustrated guide.
 * No paid license, account or AI key required.
 
+= FREE video tutorial =
+
+https://youtu.be/eFtYuqwIG3M
+
 = PRO — let AI prepare your feed images =
 
 **Already have a product photo? Skip preparing and uploading a second image by hand.** In PRO, click Prepare AI edit (review required), select Queue paid AI edit and confirm. OpenAI returns a draft saved in WordPress. Compare, approve and assign it to your channel, or reject it. Your storefront stays unchanged.
@@ -36,10 +40,6 @@ Keep your promotional storefront photos. Assign separate Google Merchant images 
 * 500 products: select up to 25 rows per bulk action and queue AI edits by channel instead of preparing 500 separate uploads. Review each draft.
 
 AI aims to preserve packaging, labels and product details; check results for errors. AI is optional. Your own OpenAI API key is required; API credits and usage costs are billed separately to you, not included in PRO.
-
-= FREE video tutorial =
-
-https://youtu.be/eFtYuqwIG3M
 
 = More reasons to upgrade to PRO =
 
