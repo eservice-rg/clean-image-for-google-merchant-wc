@@ -12,9 +12,13 @@ Manage separate Google Merchant product feed images without modifying WooCommerc
 
 == Description ==
 
-**One catalog. The right image for every sales channel.**
+**Google Merchant rejecting your product images? Your store should not have to pay the price.**
 
-Keep your promotional storefront photos. Assign separate Google Merchant images with FREE, or prepare them with AI in PRO.
+A promotional badge, a SALE banner or text overlay may work perfectly on your WooCommerce storefront, but it can cause a product image to be disapproved in Google Merchant Center. Affected products can stop appearing in Shopping ads and free listings. If your catalog has hundreds or thousands of products, manually preparing replacement photos can take hours of work, while changing the original storefront images can compromise your promotions.
+
+**Keep your storefront images. Send a clean image to your feed instead.**
+
+Clean Image gives you a dedicated workspace for assigning separate Google Merchant images to WooCommerce products and variations without changing their storefront photos. Use FREE with a compatible feed exporter, or upgrade to PRO for bulk operations, optional AI-assisted image preparation and additional sales channels. Start with FREE, watch the tutorial below and verify a sample feed before updating your live catalog.
 
 = FREE — control your Google Merchant images =
 
