@@ -1,0 +1,50 @@
+name: Publish WebP description update
+on:
+  push:
+    branches: ['release/webp-pas-readme-20261229']
+    paths: ['.github/workflows/webp-pas-readme.yml']
+permissions:
+  contents: read
+jobs:
+  docs-only:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install SVN client
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
+      - name: Verify and publish only existing WebP readmes
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/eservice-rg/eservice-webp-optimizer/32c93d45ce089c68a2dfafce1891468a5f7f86a6/eservice-webp-optimizer/readme.txt' -o expected.txt
+          root=https://plugins.svn.wordpress.org/eservice-webp-optimizer
+          svn checkout --depth empty "$root" svn-wc
+          svn update --set-depth files svn-wc/trunk
+          svn update --set-depth empty svn-wc/tags
+          svn update --set-depth files svn-wc/tags/2.0.0
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          def blob(data):
+              return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          expected=Path('expected.txt').read_bytes()
+          assert blob(expected)=='f53b1d45714011f6fa9206c9d09c8bb145113232'
+          assert b'Stable tag: 2.0.0' in expected and b'https://youtu.be/fg4cmXMcYLo' in expected and b'== External services ==' in expected
+          for name in ['svn-wc/trunk/readme.txt','svn-wc/tags/2.0.0/readme.txt']:
+              p=Path(name)
+              assert blob(p.read_bytes())=='72b96733ccb374faa800da6967c4b58f48ae2e70', f'Unexpected SVN state: {name}'
+              p.write_bytes(expected)
+          PY
+          cd svn-wc
+          test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' tags/2.0.0/readme.txt trunk/readme.txt)"
+          test "$(svn status | wc -l)" -eq 2
+          svn diff
+          printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Highlight free standalone WebP optimization and local OCR (readme only)" trunk/readme.txt tags/2.0.0/readme.txt
+          svn cat "$root/trunk/readme.txt" | cmp - ../expected.txt
+          svn cat "$root/tags/2.0.0/readme.txt" | cmp - ../expected.txt
+          echo "Both WebP SVN readmes match the reviewed documentation."
