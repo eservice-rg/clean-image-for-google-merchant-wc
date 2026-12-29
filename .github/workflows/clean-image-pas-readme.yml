@@ -1,0 +1,50 @@
+name: Publish Clean Image description update
+on:
+  push:
+    branches: ['release/clean-image-pas-readme-20261229']
+    paths: ['.github/workflows/clean-image-pas-readme.yml']
+permissions:
+  contents: read
+jobs:
+  docs-only:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SVN client
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends subversion
+      - name: Verify and publish only existing readmes
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          root=https://plugins.svn.wordpress.org/clean-image-for-google-merchant-wc
+          svn checkout --depth empty "$root" svn-wc
+          svn update --set-depth files svn-wc/trunk
+          svn update --set-depth empty svn-wc/tags
+          svn update --set-depth files svn-wc/tags/2.0.2
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          def blob(data):
+              return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          expected=Path('readme.txt').read_bytes()
+          assert blob(expected)=='01bb4128618113fbf11cea549d6596bbdba6544f'
+          assert b'Stable tag: 2.0.2' in expected and b'https://youtu.be/eFtYuqwIG3M' in expected and b'https://youtu.be/j7zImnld8FE' in expected
+          for name in ['svn-wc/trunk/readme.txt','svn-wc/tags/2.0.2/readme.txt']:
+              p=Path(name)
+              assert blob(p.read_bytes())=='3a499eb5ed40b898ee99890ceaaff1d43e3ec391', f'Unexpected SVN state: {name}'
+              p.write_bytes(expected)
+          PY
+          cd svn-wc
+          test "$(svn status | sed -n 's/^M       //p' | sort)" = "$(printf '%s\n' tags/2.0.2/readme.txt trunk/readme.txt)"
+          test "$(svn status | wc -l)" -eq 2
+          svn diff
+          printf '%s\n' "$SVN_PASSWORD" | svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin -m "Clarify merchant image disapproval problem and solution (readme only)" trunk/readme.txt tags/2.0.2/readme.txt
+          svn cat "$root/trunk/readme.txt" | cmp - ../readme.txt
+          svn cat "$root/tags/2.0.2/readme.txt" | cmp - ../readme.txt
+          echo "Both SVN readmes match the reviewed documentation."
